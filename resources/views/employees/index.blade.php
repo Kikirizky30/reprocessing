@@ -52,7 +52,7 @@
                 @if ($u)
                     <div class="flex flex-wrap gap-1.5">
                         <span class="chip chip-muted">{{ $u->roleLabel() }}</span>
-                        @if ($u->isSubstitute())<span class="chip chip-warn">Pengganti</span>@elseif ($u->area)<span class="chip chip-muted">{{ $u->area->name }}</span>@endif
+                        @if ($u->isSubstitute())<span class="chip chip-warn">Pengganti</span>@elseif ($u->area)<span class="chip chip-muted">{{ $u->area->name }}</span>@elseif ($u->role === 'warehouse')<span class="chip chip-muted">{{ \App\Models\User::BUILDINGS[$u->building ?? ''] ?? 'Semua area' }}</span>@endif
                     </div>
                 @endif
                 <div class="flex gap-2">
@@ -85,7 +85,7 @@
                         <td><x-user-link :employee="$e->id" :name="$e->name" /></td>
                         <td>{{ $e->position ?? '–' }}</td>
                         <td>{{ $u?->username ?? '–' }}</td>
-                        <td>@if ($u)<span class="chip chip-muted">{{ $u->roleLabel() }}</span>@if ($u->isSubstitute())<span class="chip chip-warn ml-1">Pengganti</span>@elseif ($u->area)<span class="block text-[11.5px] mt-0.5" style="color:var(--muted)">{{ $u->area->name }}</span>@endif @else<span style="color:var(--muted)">Belum punya akun</span>@endif</td>
+                        <td>@if ($u)<span class="chip chip-muted">{{ $u->roleLabel() }}</span>@if ($u->isSubstitute())<span class="chip chip-warn ml-1">Pengganti</span>@elseif ($u->area)<span class="block text-[11.5px] mt-0.5" style="color:var(--muted)">{{ $u->area->name }}</span>@elseif ($u->role === 'warehouse')<span class="block text-[11.5px] mt-0.5" style="color:var(--muted)">{{ \App\Models\User::BUILDINGS[$u->building ?? ''] ?? 'Semua area' }}</span>@endif @else<span style="color:var(--muted)">Belum punya akun</span>@endif</td>
                         <td>
                             @if ($e->trashed())<span class="chip chip-crit">Dihapus</span>
                             @elseif (! $u)<span style="color:var(--muted)">–</span>

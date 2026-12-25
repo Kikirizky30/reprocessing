@@ -24,7 +24,10 @@ class User extends Authenticatable
         'viewer' => 'Viewer',
     ];
 
-    protected $fillable = ['name', 'username', 'email', 'password', 'role', 'area_id', 'is_substitute', 'employee_id', 'is_active', 'must_change_password', 'last_login_at'];
+    /** Pembagian akun Warehouse, sama dengan isian Gedung di Master Mesin. */
+    public const BUILDINGS = ['Gd Eksisting' => 'Area Eksisting', 'Gd Ekspansi' => 'Area Ekspansi'];
+
+    protected $fillable = ['name', 'username', 'email', 'password', 'role', 'area_id', 'building', 'is_substitute', 'employee_id', 'is_active', 'must_change_password', 'last_login_at'];
 
     protected $hidden = ['password', 'remember_token'];
 
@@ -49,6 +52,13 @@ class User extends Authenticatable
     public function area(): BelongsTo
     {
         return $this->belongsTo(Area::class);
+    }
+
+    /** Gedung yang bukan bagian akun Warehouse ini. Mesin tanpa gedung / gedung lain tetap masuk ke semua Warehouse supaya tidak ada panggilan yang hilang. */
+    public function excludedBuildings(): array
+    {
+        return $this->role === 'warehouse' && isset(self::BUILDINGS[$this->building ?? ''])
+            ? array_values(array_diff(array_keys(self::BUILDINGS), [$this->building])) : [];
     }
 
     public function isSubstitute(): bool

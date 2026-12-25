@@ -116,7 +116,7 @@
     <x-alert type="crit" x-show="$store.material.error" x-cloak><span x-text="$store.material.error"></span></x-alert>
 
     <section aria-live="polite">
-        <h2 class="card-title mb-2">Menunggu bahan (<span x-text="$store.material.rows.length">0</span>)</h2>
+        <h2 class="card-title mb-2">Menunggu bahan (<span x-text="$store.material.rows.length">0</span>)@if (auth()->user()->excludedBuildings()) · {{ \App\Models\User::BUILDINGS[auth()->user()->building] }}@endif</h2>
         <div class="card card-pad text-[13.5px]" style="color:var(--muted)" x-show="!$store.material.rows.length" x-text="$store.material.loaded ? 'Tidak ada permintaan.' : 'Memuat…'"></div>
         <div class="grid gap-3 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
             <template x-for="r in $store.material.rows" :key="r.id">

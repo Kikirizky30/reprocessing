@@ -188,6 +188,7 @@ class EmployeeController extends Controller
             'password' => [$userId ? 'nullable' : ($needsAccount ? 'required' : 'nullable'), 'string', 'min:8'],
             'area_id' => ['nullable', 'integer', 'exists:areas,id'],
             'is_substitute' => ['nullable', 'boolean'],
+            'building' => ['nullable', Rule::in(array_keys(User::BUILDINGS))],
         ], [
             'username.regex' => 'Username hanya huruf, angka, titik, strip, atau garis bawah (tanpa spasi).',
             'code.unique' => 'Kode sudah dipakai karyawan lain.',
@@ -206,7 +207,10 @@ class EmployeeController extends Controller
             'karu' => ($v['role'] ?? null) === 'karu' ? [
                 'is_substitute' => $request->boolean('is_substitute'),
                 'area_id' => $request->boolean('is_substitute') ? null : ($v['area_id'] ?? null),
-            ] : ['is_substitute' => false, 'area_id' => null],
+                'building' => null,
+            ] : ['is_substitute' => false, 'area_id' => null,
+                // area warehouse: kosong = semua area
+                'building' => ($v['role'] ?? null) === 'warehouse' ? (($v['building'] ?? null) ?: null) : null],
             'account' => array_filter([
                 'username' => $v['username'] ?? null, 'role' => $v['role'] ?? null, 'password' => $v['password'] ?? null,
             ], fn ($x) => $x !== null && $x !== ''),

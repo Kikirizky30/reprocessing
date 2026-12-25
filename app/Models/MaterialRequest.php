@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\Auditable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -23,6 +24,19 @@ class MaterialRequest extends Model
     protected $guarded = [];
 
     protected $casts = ['started_at' => 'datetime', 'closed_at' => 'datetime', 'qty' => 'integer', 'shift' => 'integer'];
+
+    /** Warehouse yang dibagi per area hanya melihat panggilan mesin di gedungnya; role lain melihat semua. */
+    public function scopeVisibleTo(Builder $query, User $user): void
+    {
+        if ($excluded = $user->excludedBuildings()) {
+            $query->whereDoesntHave('machine', fn ($q) => $q->whereIn('building', $excluded));
+        }
+    }
+
+    public function isVisibleTo(User $user): bool
+    {
+        return ! in_array($this->machine?->building, $user->excludedBuildings(), true);
+    }
 
     public function items(): HasMany
     {
@@ -65,7 +79,7 @@ class MaterialRequest extends Model
         return [
             'id' => $this->id,
             'machine' => $this->machine?->code,
-            'area' => $this->machine?->area?->name,
+            'area' => implode(' · ', array_filter([$this->machine?->area?->name, $this->machine?->building])),
             'order_no' => $this->order_no,
             'customer' => $this->customer_name,
             'material_code' => $this->material_code,

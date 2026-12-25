@@ -89,6 +89,15 @@
                         <span class="block text-[12px] mt-1" style="color:var(--muted)">Hanya sebagai info &amp; isian awal area di form. Semua karu tetap bisa input di semua area dan semua mesin.</span>
                     </label>
                 </div>
+                <div x-show="role === 'warehouse'" x-cloak class="rounded-xl border p-3" style="border-color:var(--border)">
+                    <label class="block"><span class="label">Area warehouse</span>
+                        <select name="building" class="input w-full sm:w-[220px] @error('building') is-invalid @enderror">
+                            <option value="">Semua area</option>
+                            @foreach (\App\Models\User::BUILDINGS as $k => $l)<option value="{{ $k }}" @selected(old('building', $user?->building) === $k)>{{ $l }}</option>@endforeach
+                        </select>
+                        @error('building')<span class="field-err">{{ $message }}</span>@enderror
+                        <span class="block text-[12px] mt-1" style="color:var(--muted)">Alarm dan notifikasi hanya dari mesin di area ini, sesuai isian Gedung di Master Mesin. Mesin yang gedungnya kosong tetap masuk ke semua warehouse.</span></label>
+                </div>
                 @if ($user)
                     <label class="flex items-center gap-2 text-[13.5px]">
                         <input type="hidden" name="is_active" value="0">

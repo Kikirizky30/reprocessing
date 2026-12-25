@@ -35,13 +35,14 @@ class MaterialRequestController extends Controller
     }
 
     /** Dibaca berkala oleh layar karu & warehouse. */
-    public function data(): JsonResponse
+    public function data(Request $request): JsonResponse
     {
+        $user = $request->user();
         $with = ['items', 'machine.area:id,name', 'requester:id,name', 'starter:id,name', 'closer:id,name'];
 
         return response()->json([
-            'rows' => MaterialRequest::with($with)->where('status', 'open')->orderBy('id')->get()->map->toRow(),
-            'recent' => MaterialRequest::with($with)->where('status', '!=', 'open')->orderByDesc('closed_at')->orderByDesc('id')->limit(20)->get()->map->toRow(),
+            'rows' => MaterialRequest::with($with)->visibleTo($user)->where('status', 'open')->orderBy('id')->get()->map->toRow(),
+            'recent' => MaterialRequest::with($with)->visibleTo($user)->where('status', '!=', 'open')->orderByDesc('closed_at')->orderByDesc('id')->limit(20)->get()->map->toRow(),
         ])->header('Cache-Control', 'no-store');
     }
 
@@ -101,7 +102,7 @@ class MaterialRequestController extends Controller
         });
         $codes = $calls->pluck('machine.code')->unique()->sort()->join(', ');
         // dikirim setelah halaman Karu selesai dimuat; gagal kirim tidak mengganggu permintaan
-        defer(fn () => rescue(fn () => $this->notifyWarehouse($calls, $codes)));
+        defer(fn () => rescue(fn () => $this->notifyWarehouse($calls)));
 
         return redirect()->route('material.index')->with('success', 'Warehouse dipanggil untuk '.$codes.(count($items) > 1 ? ' ('.count($items).' permintaan)' : '').'. Tekan Selesai setelah bahan diterima.');
     }
@@ -109,6 +110,7 @@ class MaterialRequestController extends Controller
     /** Warehouse mulai menyiapkan bahan. Panggilan tetap terbuka (alarm tetap berbunyi); klik kedua tidak mengubah apa pun. */
     public function start(Request $request, MaterialRequest $call): JsonResponse
     {
+        abort_unless($call->isVisibleTo($request->user()), 403, 'Mesin ini bukan bagian area Anda.');
         $row = DB::transaction(function () use ($request, $call) {
             $row = MaterialRequest::whereKey($call->id)->lockForUpdate()->firstOrFail();
             if ($row->status === 'open' && ! $row->started_at) {
@@ -122,8 +124,10 @@ class MaterialRequestController extends Controller
     }
 
     /** Bon Permintaan Pipa siap cetak, susunannya mengikuti kertas SPINDO. */
-    public function print(MaterialRequest $call): View
+    public function print(Request $request, MaterialRequest $call): View
     {
+        abort_unless($call->isVisibleTo($request->user()), 403, 'Mesin ini bukan bagian area Anda.');
+
         return view('material.print', ['call' => $call->load(['items', 'machine:id,code', 'requester:id,name', 'starter:id,name'])]);
     }
 
@@ -170,10 +174,22 @@ class MaterialRequestController extends Controller
         return redirect()->route('material.index')->with($closed ? 'success' : 'error', $closed ? "$name $label." : "$name sudah ditutup sebelumnya.");
     }
 
-    /** @param  Collection<int, MaterialRequest>  $calls */
-    private function notifyWarehouse(Collection $calls, string $codes): void
+    /** Tiap perangkat hanya diberi tahu mesin di area akunnya. @param  Collection<int, MaterialRequest>  $calls */
+    private function notifyWarehouse(Collection $calls): void
     {
-        app(WebPush::class)->send(PushSubscription::forWarehouse()->get(), [
+        foreach (PushSubscription::forWarehouse()->with('user')->get()->groupBy('user.building') as $devices) {
+            $own = $calls->filter(fn ($c) => $c->isVisibleTo($devices->first()->user))->values();
+            if ($own->isNotEmpty()) {
+                $this->pushCalls($devices, $own);
+            }
+        }
+    }
+
+    /** @param  Collection<int, MaterialRequest>  $calls */
+    private function pushCalls(Collection $devices, Collection $calls): void
+    {
+        $codes = $calls->pluck('machine.code')->unique()->sort()->join(', ');
+        app(WebPush::class)->send($devices, [
             'title' => Str::limit($codes, 80).' minta bahan',
             'body' => $calls->take(4)->map(fn ($c) => ($calls->count() > 1 ? $c->machine->code.': ' : '').$c->qty.' batang · PRO '.$c->order_no)->join("\n").($calls->count() > 4 ? "\n+".($calls->count() - 4).' permintaan lain' : ''),
             'url' => route('material.index', absolute: false),

@@ -112,6 +112,19 @@ class WebPushTest extends TestCase
         Http::assertSentCount(1);
     }
 
+    public function test_device_is_only_notified_for_machines_in_its_own_area(): void
+    {
+        Http::fake(['*' => Http::response('', 201)]);
+        Machine::create(['code' => 'CUTP-501', 'type' => 'CUTP', 'is_active' => true, 'building' => 'Gd Eksisting']);
+        $this->device('semua');
+        foreach (['lama' => 'Gd Eksisting', 'baru' => 'Gd Ekspansi'] as $id => $building) {
+            $user = User::create(['username' => $id, 'name' => $id, 'password' => 'rahasia123', 'role' => 'warehouse', 'building' => $building, 'is_active' => true]);
+            $this->device($id)->update(['user_id' => $user->id]);
+        }
+        $this->requestMaterial();
+        $this->assertSame(['lama', 'semua'], Http::recorded()->map(fn ($r) => basename($r[0]->url()))->sort()->values()->all());
+    }
+
     public function test_push_failure_never_blocks_the_call_and_expired_devices_are_removed(): void
     {
         Http::fake(['*/send/gone' => Http::response('', 410), '*/send/error' => Http::response('', 500), '*/send/down' => Http::failedConnection()]);

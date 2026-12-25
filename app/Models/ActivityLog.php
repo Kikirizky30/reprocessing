@@ -174,7 +174,7 @@ class ActivityLog extends Model
         return [
             'name' => 'Nama', 'code' => 'Kode', 'id_card' => 'ID Card', 'gender' => 'Jenis kelamin', 'position' => 'Jabatan',
             'email' => 'Email', 'username' => 'Username', 'role' => 'Role', 'is_active' => 'Aktif', 'password' => 'Password',
-            'must_change_password' => 'Wajib ganti password', 'employee_id' => 'ID karyawan', 'shift' => 'Shift',
+            'must_change_password' => 'Wajib ganti password', 'employee_id' => 'ID karyawan', 'shift' => 'Shift', 'building' => 'Gedung',
             'schedule_date' => 'Tanggal', 'machine_id' => 'ID mesin', 'order_no' => 'No. PRO', 'customer_id' => 'ID customer', 'material_code' => 'Kode material',
             'diameter_mm' => 'D', 'thickness_mm' => 'T', 'length_mm' => 'L', 'start_at' => 'Start', 'finish_at' => 'Finish',
             'std_per_hour' => 'STD pc/jam', 'material_lt' => 'Bahan LT', 'planned_qty' => 'Planning', 'daily_planned_qty' => 'Qty planning hari',

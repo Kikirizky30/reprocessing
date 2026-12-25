@@ -243,4 +243,53 @@ class MaterialRequestTest extends TestCase
         $this->schedule->delete();
         $this->assertSame('500000451683', $this->openRows()[0]['order_no']);
     }
+
+    public function test_warehouse_account_only_handles_machines_in_its_own_area(): void
+    {
+        $this->machine->update(['building' => 'Gd Eksisting']);
+        $calls = ['CUTP-501' => $this->machine];
+        foreach (['CUTP-506' => 'Gd Ekspansi', 'CUTP-599' => null] as $code => $building) {
+            $calls[$code] = Machine::create(['code' => $code, 'type' => 'CUTP', 'is_active' => true, 'building' => $building]);
+        }
+        foreach ($calls as $code => $machine) {
+            $calls[$code] = MaterialRequest::create(['machine_id' => $machine->id, 'order_no' => '500000451683', 'qty' => 5, 'status' => 'open', 'requested_by' => $this->user('karu')->id]);
+        }
+        $this->user('warehouse', '-lama')->update(['building' => 'Gd Eksisting']);
+        $this->user('warehouse', '-baru')->update(['building' => 'Gd Ekspansi']);
+        $see = fn (string $role, string $suffix, string $key = 'rows') => collect($this->actingAs($this->user($role, $suffix))->getJson(route('material.data'))->assertOk()->json($key))->pluck('machine')->sort()->values()->all();
+
+        // mesin tanpa gedung masuk ke semua warehouse, supaya tidak ada panggilan yang hilang
+        $this->assertSame(['CUTP-501', 'CUTP-599'], $see('warehouse', '-lama'));
+        $this->assertSame(['CUTP-506', 'CUTP-599'], $see('warehouse', '-baru'));
+        foreach ([['warehouse', '1'], ['karu', '1'], ['produksi', '1'], ['master', '1']] as [$role, $suffix]) {
+            $this->assertSame(['CUTP-501', 'CUTP-506', 'CUTP-599'], $see($role, $suffix), $role);
+        }
+
+        $this->actingAs($this->user('warehouse', '-baru'))->get(route('material.index'))->assertOk()->assertSee('Area Ekspansi');
+        $this->postJson(route('material.start', $calls['CUTP-501']))->assertForbidden();
+        $this->get(route('material.print', $calls['CUTP-501']))->assertForbidden();
+        $this->assertNull($calls['CUTP-501']->refresh()->started_at);
+        $this->postJson(route('material.start', $calls['CUTP-506']))->assertOk();
+        $this->get(route('material.print', $calls['CUTP-506']))->assertOk();
+
+        MaterialRequest::query()->update(['status' => 'done', 'closed_by' => $this->user('karu')->id, 'closed_at' => now()]);
+        $this->assertSame(['CUTP-501', 'CUTP-599'], $see('warehouse', '-lama', 'recent'));
+    }
+
+    public function test_admin_sets_the_warehouse_area_and_it_is_cleared_for_other_roles(): void
+    {
+        $data = ['name' => 'Gudang Satu', 'create_account' => 1, 'username' => 'gudang1', 'password' => 'rahasia123', 'role' => 'warehouse', 'building' => 'Gd Ekspansi'];
+        $this->actingAs($this->user('master'))->get(route('employees.create'))->assertOk()->assertSee('Area warehouse');
+        $this->post(route('employees.store'), ['building' => 'Gd Lain'] + $data)->assertSessionHasErrors('building');
+        $this->post(route('employees.store'), $data)->assertSessionHasNoErrors();
+        $user = User::where('username', 'gudang1')->sole();
+        $this->assertSame('Gd Ekspansi', $user->building);
+        $this->get(route('employees.index', ['q' => 'gudang1']))->assertOk()->assertSee('Area Ekspansi');
+
+        $edit = ['name' => 'Gudang Satu', 'username' => 'gudang1', 'is_active' => 1];
+        $this->put(route('employees.update', $user->employee), $edit + ['role' => 'warehouse', 'building' => ''])->assertSessionHasNoErrors();
+        $this->assertNull($user->refresh()->building); // semua area
+        $this->put(route('employees.update', $user->employee), $edit + ['role' => 'viewer', 'building' => 'Gd Ekspansi'])->assertSessionHasNoErrors();
+        $this->assertNull($user->refresh()->building);
+    }
 }
