@@ -15,6 +15,8 @@ set -euo pipefail
 
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BRANCH="${BRANCH:-main}"
+REPO_NAME="Kikirizky30/reprocessing"  # GitHub yang dipakai; server yang masih memakai repo lain dipindah otomatis
+REPO_URL="${REPO_URL:-https://github.com/$REPO_NAME.git}"
 WEB_USER="${WEB_USER:-www}"          # user web server aaPanel (biasanya "www")
 PHP_BIN="${PHP_BIN:-php}"            # mis. PHP_BIN=/www/server/php/83/bin/php
 COMPOSER_BIN="${COMPOSER_BIN:-composer}"
@@ -32,6 +34,18 @@ trap '"$PHP_BIN" artisan up >/dev/null 2>&1 || true' EXIT   # selalu hidup lagi,
 
 step "Ambil kode terbaru dari GitHub ($BRANCH)"
 git config --global --add safe.directory "$APP_DIR" 2>/dev/null || true
+CURRENT_URL="$(git remote get-url origin 2>/dev/null || true)"
+if [[ "$CURRENT_URL" != *"$REPO_NAME"* ]]; then
+    # server masih memakai GitHub lama: simpan kode & editan lokal dulu, baru pindah (alamat lama tidak dicetak, bisa berisi token)
+    STAMP="$(date +%Y%m%d_%H%M%S)"
+    git ls-remote --exit-code "$REPO_URL" "refs/heads/$BRANCH" >/dev/null || { echo "GitHub baru tidak bisa dibuka: $REPO_URL ($BRANCH). Kode server tidak diubah."; exit 1; }
+    mkdir -p storage/backups
+    git diff --binary HEAD > "storage/backups/editan-server_$STAMP.patch"
+    [[ -s "storage/backups/editan-server_$STAMP.patch" ]] || rm -f "storage/backups/editan-server_$STAMP.patch"
+    git branch "cadangan-$STAMP"
+    if [[ -n "$CURRENT_URL" ]]; then git remote set-url origin "$REPO_URL"; else git remote add origin "$REPO_URL"; fi
+    echo "Pindah ke GitHub baru: $REPO_URL (kode lama tersimpan di branch cadangan-$STAMP)"
+fi
 git fetch --prune origin "$BRANCH"
 git reset --hard "origin/$BRANCH"     # kode server = kode di GitHub (file yang di-.gitignore tetap aman)
 

@@ -17,12 +17,12 @@ Database **tidak pernah dikosongkan** oleh skrip; pindah data dilakukan lewat ex
 4. **Ambil kode** (terminal aaPanel, ganti `/www/wwwroot/repro` dengan folder site Anda):
    ```bash
    cd /www/wwwroot
-   rm -rf repro && git clone https://github.com/adam-webdev/repro.git repro
+   rm -rf repro && git clone https://github.com/Kikirizky30/reprocessing.git repro
    cd repro
    cp .env.example .env
    ```
    Repo private? Pakai Personal Access Token GitHub:
-   `git clone https://<TOKEN>@github.com/adam-webdev/repro.git repro`
+   `git clone https://<TOKEN>@github.com/Kikirizky30/reprocessing.git repro`
 5. **Isi `.env`** (`nano .env`):
    ```
    APP_NAME="Production Monitoring"
