@@ -1,0 +1,11 @@
+{
+    "name": "Production Monitoring Repro",
+    "short_name": "Repro",
+    "lang": "id",
+    "start_url": "/permintaan-bahan",
+    "scope": "/",
+    "display": "standalone",
+    "background_color": "#ffffff",
+    "theme_color": "#ffffff",
+    "icons": [{ "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }]
+}

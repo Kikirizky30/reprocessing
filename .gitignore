@@ -30,3 +30,17 @@ Thumbs.db
 /docs/*
 !/docs/template_import_produksi.xlsx
 !/docs/template_import_produksi_CONTOH.xlsx
+
+# Backup database & arsip lokal (berisi data asli) — jangan di-commit
+/storage/backups
+*.rar
+/public/monitoring-karu.png
+
+# File asisten AI / editor (lokal saja) — jangan di-commit
+/.agents
+/.claude
+/.kiro
+/.mcp.json
+/AGENTS.md
+/CLAUDE.md
+/boost.json
