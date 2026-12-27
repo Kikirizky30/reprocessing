@@ -52,9 +52,8 @@ class ProductionFormController extends Controller
             foreach (['repair' => RepairReport::query(), 'packing' => PackingVerification::query()] as $kind => $other) {
                 $table = $other->getModel()->getTable();
                 $forms->unionAll($other->whereDate('form_date', '>=', $from)->whereDate('form_date', '<=', $to)
-                    ->when($user->role === 'karu', fn ($q) => $q->where('user_id', $user->id))
                     ->when($request->filled('shift'), fn ($q) => $q->where('shift', $request->integer('shift')))
-                    ->when($request->filled('user_id') && $user->role !== 'karu', fn ($q) => $q->where('user_id', $request->integer('user_id')))
+                    ->when($request->filled('user_id'), fn ($q) => $q->where('user_id', $request->integer('user_id')))
                     ->selectRaw("{$table}.form_date, NULL area_id, NULL user_id, '{$kind}' kind, 0 dt_minutes"));
             }
         }
@@ -78,13 +77,11 @@ class ProductionFormController extends Controller
     {
         $date = $this->parseDate($date);
         $user = $request->user();
-        // kartu Repair: Laporan Hasil Sortir / Rework / Repair (karu hanya laporannya sendiri, seperti Form Rekapan)
+        // kartu Repair: Laporan Hasil Sortir / Rework / Repair (semua karu)
         $repairs = RepairReport::whereDate('form_date', $date)
-            ->when($user->role === 'karu', fn ($q) => $q->where('user_id', $user->id))
             ->withSum('items', 'ok_qty')->withSum('items', 'ng_qty')->get(['id', 'shift', 'created_at']);
-        // kartu Packing: Verifikasi Quantity Hasil Packing (PRD/PP/27), karu hanya form miliknya
+        // kartu Packing: Verifikasi Quantity Hasil Packing (PRD/PP/27), semua karu
         $packings = PackingVerification::whereDate('form_date', $date)
-            ->when($user->role === 'karu', fn ($q) => $q->where('user_id', $user->id))
             ->withCount('items')->withSum('items', 'qty')->get(['id', 'shift', 'created_at']);
 
         return view('forms.production.day', [
@@ -336,14 +333,13 @@ class ProductionFormController extends Controller
     }
 
     /**
-     * Query Form Rekapan sesuai filter (karu hanya miliknya sendiri).
+     * Query Form Rekapan sesuai filter (semua role melihat form semua karu; mengubah hanya lewat KaruFormService::canEdit).
      * $date: satu tanggal saja; $area: kunci area dari URL, false = tanpa filter area, null = dari isian filter.
      *
      * @return array{0: Builder<ProductionForm>, 1: string, 2: string}
      */
     private function filtered(Request $request, ?string $date = null, string|false|null $area = null): array
     {
-        $user = $request->user();
         // isian filter dari URL: hanya teks & tanggal yang valid dipakai (array / tanggal ngawur diabaikan, tidak error)
         $to = $date ?? self::validDate(self::queryText($request, 'to')) ?? now()->toDateString();
         $from = $date ?? self::validDate(self::queryText($request, 'from')) ?? now()->subDays(29)->toDateString();
@@ -352,11 +348,10 @@ class ProductionFormController extends Controller
 
         $query = ProductionForm::query()
             ->whereDate('form_date', '>=', $from)->whereDate('form_date', '<=', $to)
-            ->when($user->role === 'karu', fn ($q) => $q->where('user_id', $user->id))
             ->when($request->filled('shift'), fn ($q) => $q->where('shift', $request->integer('shift')))
             ->when($area === self::NO_AREA, fn ($q) => $q->whereNull('area_id'))
             ->when(is_string($area) && ctype_digit($area), fn ($q) => $q->where('area_id', (int) $area))
-            ->when($request->filled('user_id') && $user->role !== 'karu', fn ($q) => $q->where('user_id', $request->integer('user_id')))
+            ->when($request->filled('user_id'), fn ($q) => $q->where('user_id', $request->integer('user_id')))
             ->when($request->filled('machine_id'), fn ($q) => $q->whereHas('items', fn ($i) => $i->where('machine_id', $request->integer('machine_id'))))
             ->when(isset(ProductionForm::DT_LEVELS[$dt]), function ($q) use ($dt) {
                 $levels = config('production.dt_levels');
@@ -405,8 +400,6 @@ class ProductionFormController extends Controller
 
     private function authorizeView(Request $request, ProductionForm $form): void
     {
-        $u = $request->user();
-        abort_if($u->role === 'karu' && $form->user_id !== $u->id, 403, 'Anda hanya bisa melihat form milik Anda sendiri.');
-        abort_if($form->trashed() && ! $u->isMaster(), 404);
+        abort_if($form->trashed() && ! $request->user()->isMaster(), 404);
     }
 }

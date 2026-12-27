@@ -18,7 +18,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Form Verifikasi Quantity Hasil Packing (PRD/PP/27), dibuka dari kartu "Packing" di Form Rekapan.
- * Sama seperti Form Rekapan: karu hanya melihat form miliknya sendiri, supervisor melihat semua.
+ * Sama seperti Form Rekapan: semua karu dan supervisor melihat semua; yang mengubah hanya pembuatnya atau Admin Master.
  */
 class PackingVerificationController extends Controller
 {
@@ -30,10 +30,9 @@ class PackingVerificationController extends Controller
         $date = $this->parseDate($date);
         $user = $request->user();
         $all = PackingVerification::query()->whereDate('form_date', $date)
-            ->when($user->role === 'karu', fn ($q) => $q->where('user_id', $user->id))
             ->with(['user', 'substituteFor', 'machine:id,code', 'items.customer', 'items' => fn ($q) => $q->withCount('attachments')])
             ->orderBy('shift')->orderBy('id')->get();
-        $karu = $user->role === 'karu' ? '' : trim((string) $request->query('karu'));
+        $karu = trim((string) $request->query('karu'));
 
         return view('forms.packing-verification.day', [
             'date' => Carbon::parse($date),
@@ -168,12 +167,10 @@ class PackingVerificationController extends Controller
         return route('forms.packing-verification.day', $form->form_date->toDateString());
     }
 
-    /** Karu hanya melihat form miliknya sendiri; form terhapus hanya untuk Admin Master. */
+    /** Bisa dilihat semua karu; form terhapus hanya untuk Admin Master. */
     private function authorizeView(Request $request, PackingVerification $form): void
     {
-        $u = $request->user();
-        abort_if($u->role === 'karu' && $form->user_id !== $u->id, 403, 'Anda hanya bisa melihat form milik Anda sendiri.');
-        abort_if($form->trashed() && ! $u->isMaster(), 404);
+        abort_if($form->trashed() && ! $request->user()->isMaster(), 404);
     }
 
     private function parseDate(string $date): string

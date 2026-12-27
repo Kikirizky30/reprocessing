@@ -30,7 +30,7 @@ Login memakai **username** (atau email jika diisi). Semua akun awal berpassword 
 | Role | Menu |
 |---|---|
 | Admin Master | Semua menu + Karyawan & Akun + Log Aktivitas |
-| Karu | Form Produksi (rutin), Form Evaluasi (saat ada masalah), Dashboard |
+| Karu | Form Produksi (rutin), Form Evaluasi (saat ada masalah), Dashboard. Bisa melihat form semua karu & area; hanya bisa mengubah / menghapus miliknya sendiri |
 | Admin Produksi | Import, Export, Tabel Data, lihat semua form karu, Dashboard |
 | Warehouse | Permintaan Bahan (akun bisa dibagi Area Eksisting / Ekspansi sesuai Gedung di Master Mesin; tekan Mulai saat menyiapkan bahan; alarm berbunyi sampai Karu menekan Selesai; notifikasi HP / komputer bisa diaktifkan per perangkat, perlu HTTPS), Dashboard |
 | Viewer | Dashboard saja (lihat) |

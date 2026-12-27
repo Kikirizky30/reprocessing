@@ -199,10 +199,17 @@ class AccessAndFormsTest extends TestCase
         $this->actingAs($admin)->get("/forms/produksi/{$form->id}")->assertOk()->assertSee('Terakhir diubah')->assertSee('Lihat 2 perubahan'); // OK & act output
         $this->actingAs($admin)->get("/forms/produksi/{$form->id}/edit")->assertForbidden();
 
-        // karu lain tidak boleh melihat / mengubah / melihat di tabel
+        // karu lain: melihat tabel & detail beserta nama karunya, tapi tidak bisa mengubah / menghapus
         $other = $this->makeUser('karu');
-        $this->actingAs($other)->get('/forms/produksi')->assertOk()->assertDontSee('408894');
-        $this->actingAs($other)->get("/forms/produksi/{$form->id}")->assertForbidden();
+        $this->actingAs($other)->get('/forms/produksi')->assertOk()->assertSee(route('forms.production.day', $form->form_date->toDateString()));
+        $this->actingAs($other)->get(route('forms.production.day', $form->form_date->toDateString()))->assertOk()->assertSee('1 form · 1 karu');
+        $this->actingAs($other)->get($areaPage)->assertOk()->assertSee('CUTL-501 · 408894')->assertSee($karu->name)
+            ->assertDontSee(route('forms.production.edit', $form))->assertDontSee('Terakhir diedit')->assertDontSee('Hapus terpilih');
+        $this->actingAs($other)->get($areaPage.'?user_id='.$other->id)->assertOk()->assertDontSee('408894'); // filter karu
+        $this->actingAs($other)->get("/forms/produksi/{$form->id}")->assertOk()->assertSee('Kepala Regu')->assertSee($karu->name)
+            ->assertDontSee(route('forms.production.edit', $form))->assertDontSee('Terakhir diubah');
+        $this->actingAs($other)->get("/forms/produksi/{$form->id}/edit")->assertForbidden();
+        $this->actingAs($other)->delete("/forms/produksi/{$form->id}")->assertForbidden();
         $this->actingAs($other)->putJson("/forms/produksi/{$form->id}", $payload())->assertForbidden();
 
         // hasil OK tidak berpacu pada qty planning: planning 0 (PRO tanpa planning) tetap bisa diisi hasil OK

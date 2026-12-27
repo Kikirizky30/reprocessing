@@ -144,10 +144,12 @@ class PackingVerificationTest extends TestCase
 
         $photo = Attachment::find($kept);
         $this->actingAs($karu)->get($photo->url())->assertOk();
-        $this->actingAs($other)->get($photo->url())->assertForbidden();
+        $this->actingAs($other)->get($photo->url())->assertOk(); // foto form boleh dilihat semua karu
+        $form->delete();
+        $this->actingAs($other)->get($photo->url())->assertForbidden(); // form terhapus: tidak ikut terbuka
     }
 
-    public function test_only_the_owner_edits_and_other_karus_cannot_see_the_form(): void
+    public function test_only_the_owner_edits_and_other_karus_can_only_see_the_form(): void
     {
         $karu = $this->user('karu', 'Kurniawan');
         $other = $this->user('karu', 'Purwadi');
@@ -156,9 +158,11 @@ class PackingVerificationTest extends TestCase
         $form = PackingVerification::sole();
         $date = $form->form_date->toDateString();
 
-        $this->actingAs($other)->get(route('forms.packing-verification.show', $form))->assertForbidden();
+        $this->actingAs($other)->get(route('forms.packing-verification.show', $form))->assertOk()->assertSee('Kurniawan')->assertDontSee(route('forms.packing-verification.edit', $form));
+        $this->actingAs($other)->get(route('forms.packing-verification.edit', $form))->assertForbidden();
+        $this->actingAs($other)->delete(route('forms.packing-verification.destroy', $form))->assertForbidden();
         $this->actingAs($other)->putJson(route('forms.packing-verification.update', $form), $this->payload($other))->assertForbidden();
-        $this->actingAs($other)->get(route('forms.packing-verification.day', $date))->assertOk()->assertDontSee('ASTEMO');
+        $this->actingAs($other)->get(route('forms.packing-verification.day', $date))->assertOk()->assertSee('ASTEMO')->assertSee('Kurniawan')->assertDontSee(route('forms.packing-verification.edit', $form));
 
         $this->actingAs($supervisor)->get(route('forms.packing-verification.day', $date))->assertOk()->assertSee('ASTEMO')->assertSee('Kurniawan');
         $this->actingAs($supervisor)->get(route('forms.packing-verification.show', $form))->assertOk()->assertDontSee(route('forms.packing-verification.edit', $form))
@@ -213,7 +217,7 @@ class PackingVerificationTest extends TestCase
         $date = $first->form_date->toDateString();
 
         $this->actingAs($karu)->get(route('forms.production.index'))->assertOk()
-            ->assertSee(route('forms.production.day', $date))->assertSee('Belum ada form rekapan mesin · 2 verifikasi packing');
+            ->assertSee(route('forms.production.day', $date))->assertSee('Belum ada form rekapan mesin · 3 verifikasi packing');
         $this->actingAs($karu)->get(route('forms.packing-verification.day', $date))->assertOk()->assertSee(route('forms.packing-verification.destroy-many'));
         $this->actingAs($karu)->post(route('forms.packing-verification.destroy-many'), ['ids' => [$foreign->id]])->assertForbidden();
 

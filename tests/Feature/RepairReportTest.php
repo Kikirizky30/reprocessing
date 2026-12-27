@@ -246,11 +246,12 @@ class RepairReportTest extends TestCase
         $photo = Attachment::find($kept);
         $this->actingAs($karu)->get(route('forms.repair.show', $report))->assertOk()->assertSee($photo->url(), false);
         $this->actingAs($karu)->get($photo->url())->assertOk();
-        $this->actingAs($other)->get($photo->url())->assertForbidden();
-
+        $this->actingAs($other)->get($photo->url())->assertOk(); // foto laporan boleh dilihat semua karu
+        $photo->update(['attachable_id' => null, 'attachable_type' => null]);
+        $this->actingAs($other)->get($photo->url())->assertForbidden(); // belum ditempel ke laporan: hanya pengunggahnya
     }
 
-    public function test_only_the_owner_edits_and_other_karus_cannot_see_the_report(): void
+    public function test_only_the_owner_edits_and_other_karus_can_only_see_the_report(): void
     {
         $karu = $this->user('karu', 'Kurniawan');
         $other = $this->user('karu', 'Purwadi');
@@ -263,9 +264,11 @@ class RepairReportTest extends TestCase
         $this->assertSame(500, $report->items()->sole()->ok_qty);
         $this->assertDatabaseHas('activity_logs', ['subject_type' => 'repair_report', 'subject_id' => $report->id, 'action' => 'update']);
 
-        $this->actingAs($other)->get(route('forms.repair.show', $report))->assertForbidden();
+        $this->actingAs($other)->get(route('forms.repair.show', $report))->assertOk()->assertSee('Kurniawan')->assertDontSee(route('forms.repair.edit', $report));
+        $this->actingAs($other)->get(route('forms.repair.edit', $report))->assertForbidden();
+        $this->actingAs($other)->delete(route('forms.repair.destroy', $report))->assertForbidden();
         $this->actingAs($other)->putJson(route('forms.repair.update', $report), $this->payload())->assertForbidden();
-        $this->actingAs($other)->get(route('forms.repair.day', $date))->assertOk()->assertDontSee('TCB 23 BEA');
+        $this->actingAs($other)->get(route('forms.repair.day', $date))->assertOk()->assertSee('TCB 23 BEA')->assertSee('Kurniawan')->assertDontSee(route('forms.repair.edit', $report));
 
         $this->actingAs($supervisor)->get(route('forms.repair.day', $date))->assertOk()->assertSee('TCB 23 BEA')->assertSee('Kurniawan');
         $this->actingAs($supervisor)->get(route('forms.repair.show', $report))->assertOk()->assertDontSee(route('forms.repair.edit', $report));
@@ -289,7 +292,7 @@ class RepairReportTest extends TestCase
         $this->actingAs($karu)->get(route('forms.production.index', ['area_id' => 1]))->assertOk()
             ->assertDontSee(route('forms.production.day', $date->toDateString()));
         $this->actingAs($this->user('karu', 'Purwadi'))->get(route('forms.production.index'))->assertOk()
-            ->assertDontSee(route('forms.production.day', $date->toDateString()));
+            ->assertSee(route('forms.production.day', $date->toDateString()));
     }
 
     public function test_karu_deletes_several_own_reports_at_once(): void
@@ -331,9 +334,9 @@ class RepairReportTest extends TestCase
             ->assertSee('MAT FRIYONO')->assertDontSee('MAT PURWADI')->assertSee('karu-filter-btn is-active')->assertSee('Karu: friy');
         $this->actingAs($supervisor)->get(route('forms.repair.day', [$date, 'karu' => 'Budi']))->assertOk()
             ->assertSee('Tidak ada laporan repair dari karu')->assertDontSee('MAT FRIYONO');
-        // karu hanya melihat laporannya sendiri, tanpa tombol filter
-        $this->actingAs($other)->get(route('forms.repair.day', [$date, 'karu' => 'friy']))->assertOk()
-            ->assertSee('MAT PURWADI')->assertDontSee('MAT FRIYONO')->assertDontSee('Filter karu');
+        // karu juga melihat semua dan bisa memfilter nama
+        $this->actingAs($other)->get(route('forms.repair.day', $date))->assertOk()->assertSee('MAT PURWADI')->assertSee('MAT FRIYONO')->assertSee('Filter karu');
+        $this->actingAs($other)->get(route('forms.repair.day', [$date, 'karu' => 'friy']))->assertOk()->assertSee('MAT FRIYONO')->assertDontSee('MAT PURWADI');
     }
 
     public function test_repair_machine_is_required_and_only_repair_machines_are_offered(): void

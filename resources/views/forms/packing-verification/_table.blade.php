@@ -7,7 +7,6 @@
 @php
     $selectIds ??= null;
     $int = fn ($v) => $v === null ? '–' : number_format((int) $v, 0, ',', '.');
-    $isAdmin = auth()->user()->role !== 'karu';
     $shafts = \App\Models\PackingVerificationItem::SHAFTS;
 @endphp
 <div class="overflow-x-auto">
@@ -18,7 +17,7 @@
                     :checked="selected.length === all.length" @change="selected = $event.target.checked ? [...all] : []"></th>@endif
                 @if ($withHead)
                     <th rowspan="2">Shift</th>
-                    @if ($isAdmin)<th rowspan="2">Karu</th>@endif
+                    <th rowspan="2">Karu</th>
                 @endif
                 <th rowspan="2" class="num">No</th><th rowspan="2">Customer</th><th rowspan="2">Ukuran</th>
                 <th rowspan="2" class="num">Row</th><th rowspan="2" class="num">Column</th>
@@ -40,7 +39,7 @@
                     @if ($withHead && $j === 0)
                         @php $span = $f->items->count(); @endphp
                         <td rowspan="{{ $span }}" class="font-medium align-top">Shift {{ $f->shift }}@if ($f->machine)<span class="block text-[11.5px] font-normal" style="color:var(--muted)">{{ $f->machine->code }}</span>@endif</td>
-                        @if ($isAdmin)<td rowspan="{{ $span }}" class="align-top">{{ $f->karuLabel() }}</td>@endif
+                        <td rowspan="{{ $span }}" class="align-top">{{ $f->karuLabel() }}</td>
                     @endif
                     <td class="num">{{ $it->seq }}</td>
                     <td class="!whitespace-normal min-w-[150px]">{{ $it->customer?->name ?? '–' }}

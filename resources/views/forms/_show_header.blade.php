@@ -25,13 +25,14 @@
             @endif
         </div>
     </div>
-    {{-- Nama karu & siapa input / ubah hanya untuk admin; karu cukup melihat form miliknya sendiri. --}}
-    @if (auth()->user()->role !== 'karu')
+    {{-- Siapa input / ubah hanya untuk Supervisor & Admin; karu cukup melihat nama pemilik form. --}}
+    @php $isKaru = auth()->user()->role === 'karu'; @endphp
     <dl class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-[13px]">
         <div>
             <dt class="label !mb-0.5">Kepala Regu</dt>
             <dd><x-user-link :employee="$form->employee_id" :name="$form->user?->name" :sub="$form->employee?->code" />@if ($sub = $form->substituteLabel())<span class="chip chip-warn ml-1.5">{{ $sub }}</span>@endif</dd>
         </div>
+        @if (! $isKaru)
         <div>
             <dt class="label !mb-0.5">Diinput</dt>
             <dd><x-user-link :employee="$form->creator?->employee_id" :name="$form->creator?->name" :sub="$form->created_at->format('d/m/Y H:i')" /></dd>
@@ -40,6 +41,6 @@
             <dt class="label !mb-0.5">Terakhir diubah</dt>
             <dd><x-user-link :employee="$form->updater?->employee_id" :name="$form->updater?->name" :sub="$form->updated_at->format('d/m/Y H:i')" /></dd>
         </div>
+        @endif
     </dl>
-    @endif
 </div>

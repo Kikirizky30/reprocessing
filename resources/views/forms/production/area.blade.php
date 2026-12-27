@@ -1,6 +1,6 @@
 <x-layouts.app title="Form Rekapan">
 @php
-    // Karu hanya melihat form miliknya sendiri, jadi kolom nama & riwayat input tidak perlu ditampilkan.
+    // Kolom riwayat input (diinput / terakhir diedit) hanya untuk Supervisor & Admin.
     $isAdmin = auth()->user()->role !== 'karu';
     $n = fn ($v) => number_format((float) $v, 0, ',', '.');
     $carry = array_filter(request()->only(['shift', 'user_id', 'machine_id', 'dt']), fn ($v) => $v !== null && $v !== '');
@@ -69,7 +69,7 @@
                         @endif
                         <th class="w-10">No</th>
                         <th>Shift</th>
-                        @if ($isAdmin)<th>Karu</th>@endif
+                        <th>Karu</th>
                         <th>Mesin · PRO · Material</th>
                         <th class="num">Qty planning</th><th class="num">Hasil OK</th><th class="num">Set up</th><th class="num">Bongkar + DT</th><th class="text-center">DT</th><th class="text-center">Cutting time</th><th class="num">Foto</th>
                         @if ($isAdmin)<th>Diinput</th><th>Terakhir diedit</th>@endif
@@ -95,7 +95,7 @@
                             @endif
                             <td class="tabular-nums font-semibold" style="color:var(--muted)">#{{ $loop->iteration }}</td>
                             <td class="font-medium">Shift {{ $form->shift }}</td>
-                            @if ($isAdmin)<td>{{ $form->user?->name }}@if ($sub = $form->substituteLabel())<span class="block text-[11.5px]" style="color:var(--muted)">{{ $sub }}</span>@endif</td>@endif
+                            <td>{{ $form->user?->name }}@if ($sub = $form->substituteLabel())<span class="block text-[11.5px]" style="color:var(--muted)">{{ $sub }}</span>@endif</td>
                             <td class="!whitespace-normal min-w-[180px] max-w-[320px]">
                                 <span title="{{ $pros->join(', ') }}">{{ $pros->take(3)->join(', ') }}{{ $pros->count() > 3 ? ' +'.($pros->count() - 3) : '' }}</span>
                                 <span class="block text-[11.5px]" style="color:var(--muted)">{{ $form->items->count() }} PRO · Material: {{ $mats->isNotEmpty() ? $mats->take(2)->join(', ').($mats->count() > 2 ? ' +'.($mats->count() - 2) : '') : '–' }}</span>

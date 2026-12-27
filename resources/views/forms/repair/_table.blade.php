@@ -8,7 +8,6 @@
     $selectIds ??= null;
     $dec = fn ($v) => $v === null ? '–' : rtrim(rtrim(number_format((float) $v, 2, ',', '.'), '0'), ',');
     $int = fn ($v) => number_format((int) $v, 0, ',', '.');
-    $isAdmin = auth()->user()->role !== 'karu';
 @endphp
 <div class="overflow-x-auto">
     <table class="tbl">
@@ -17,7 +16,7 @@
                     :checked="selected.length === all.length" @change="selected = $event.target.checked ? [...all] : []"></th>@endif
             @if ($withHead)
                 <th>Shift</th>
-                @if ($isAdmin)<th>Karu</th>@endif
+                <th>Karu</th>
                 <th>Waktu kerja</th>
                 <th>Pekerjaan</th>
             @endif
@@ -37,11 +36,9 @@
                     @if ($withHead && $j === 0)
                         @php $span = $r->items->count(); @endphp
                         <td rowspan="{{ $span }}" class="font-medium align-top">Shift {{ $r->shift }}@if ($r->machine)<span class="block text-[11.5px] font-normal" style="color:var(--muted)">{{ $r->machine->code }}</span>@endif</td>
-                        @if ($isAdmin)
-                            <td rowspan="{{ $span }}" class="align-top">{{ $r->user?->name }}
-                                @if ($r->operator_name)<span class="block text-[11.5px]" style="color:var(--muted)">Operator: {{ $r->operator_name }}</span>@endif
-                            </td>
-                        @endif
+                        <td rowspan="{{ $span }}" class="align-top">{{ $r->user?->name }}
+                            @if ($r->operator_name)<span class="block text-[11.5px]" style="color:var(--muted)">Operator: {{ $r->operator_name }}</span>@endif
+                        </td>
                         <td rowspan="{{ $span }}" class="align-top tabular-nums">
                             @foreach ($r->ncrs as $n)<span class="block">{{ $n->workTimeText() }}</span>@endforeach
                         </td>

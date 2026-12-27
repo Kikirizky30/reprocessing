@@ -18,7 +18,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Laporan Hasil Sortir / Rework / Repair (QCC/QM/29), dibuka dari kartu "Repair" di Form Rekapan.
- * Sama seperti Form Rekapan: karu hanya melihat laporannya sendiri, supervisor melihat semua.
+ * Sama seperti Form Rekapan: semua karu dan supervisor melihat semua; yang mengubah hanya pembuatnya atau Admin Master.
  */
 class RepairReportController extends Controller
 {
@@ -30,10 +30,9 @@ class RepairReportController extends Controller
         $date = $this->parseDate($date);
         $user = $request->user();
         $all = RepairReport::query()->whereDate('form_date', $date)
-            ->when($user->role === 'karu', fn ($q) => $q->where('user_id', $user->id))
             ->with(['user', 'substituteFor', 'items.customer', 'ncrs', 'machine:id,code'])
             ->orderBy('shift')->orderBy('start_time')->orderBy('id')->get();
-        $karu = $user->role === 'karu' ? '' : trim((string) $request->query('karu'));
+        $karu = trim((string) $request->query('karu'));
 
         return view('forms.repair.day', [
             'date' => Carbon::parse($date),
@@ -172,12 +171,10 @@ class RepairReportController extends Controller
         return route('forms.repair.day', $report->form_date->toDateString());
     }
 
-    /** Karu hanya melihat laporan miliknya sendiri; laporan terhapus hanya untuk Admin Master. */
+    /** Bisa dilihat semua karu; laporan terhapus hanya untuk Admin Master. */
     private function authorizeView(Request $request, RepairReport $report): void
     {
-        $u = $request->user();
-        abort_if($u->role === 'karu' && $report->user_id !== $u->id, 403, 'Anda hanya bisa melihat laporan milik Anda sendiri.');
-        abort_if($report->trashed() && ! $u->isMaster(), 404);
+        abort_if($report->trashed() && ! $request->user()->isMaster(), 404);
     }
 
     private function parseDate(string $date): string

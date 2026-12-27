@@ -32,14 +32,12 @@
             </select>
         </label>
     @endisset
-    @if (auth()->user()->role !== 'karu')
-        <label class="block"><span class="label">Karu</span>
-            <select name="user_id" class="input">
-                <option value="">Semua</option>
-                @foreach ($karus as $k)<option value="{{ $k->id }}" @selected(request('user_id') == $k->id)>{{ $k->name }}</option>@endforeach
-            </select>
-        </label>
-    @endif
+    <label class="block"><span class="label">Karu</span>
+        <select name="user_id" class="input">
+            <option value="">Semua</option>
+            @foreach ($karus as $k)<option value="{{ $k->id }}" @selected(request('user_id') == $k->id)>{{ $k->name }}</option>@endforeach
+        </select>
+    </label>
     <button class="btn">Terapkan</button>
     @if (request()->hasAny(['from', 'to', 'shift', 'area_id', 'user_id', 'machine_id', 'dt']))
         <a href="{{ url()->current() }}" class="btn">Reset</a>

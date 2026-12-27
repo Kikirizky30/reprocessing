@@ -8,14 +8,14 @@
 <div class="space-y-4">
     <div class="card card-pad">
         <div class="flex flex-wrap items-start gap-3">
-            <div class="min-w-0 flex-1">
+            <div class="min-w-0 flex-1 basis-[220px]">
                 <div class="text-[12px]" style="color:var(--muted)">Form Rekapan · Laporan Hasil Sortir / Rework / Repair · QCC/QM/29</div>
                 <div class="text-[18px] font-semibold mt-0.5">Repair · {{ $date->translatedFormat('l, d F Y') }}</div>
                 <div class="text-[13px] mt-0.5" style="color:var(--ink-2)">
                     {{ $reports->count() }} laporan · {{ $items->count() }} baris · OK {{ $n($items->sum('ok_qty')) }} btg · NG {{ $n($items->sum('ng_qty')) }} btg
                 </div>
             </div>
-            <div class="flex flex-wrap gap-2">
+            <div class="relative flex flex-wrap gap-2">
                 <a href="{{ route('forms.production.day', $date->toDateString()) }}" class="btn"><x-icon name="arrow-left" :size="16" />Pilih area</a>
                 @include('forms._karu_filter')
                 @if ($reports->isNotEmpty() && auth()->user()->hasRole('produksi'))

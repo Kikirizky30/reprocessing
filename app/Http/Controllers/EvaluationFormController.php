@@ -47,7 +47,7 @@ class EvaluationFormController extends Controller
         // satu baris = satu pengecekan, dari Form Daily Supervisor dan (bila tidak difilter area mesin) Form Packing / Repair
         $filter = fn ($q) => $q->whereNull('f.deleted_at')->whereDate('f.form_date', '>=', $from)->whereDate('f.form_date', '<=', $to)
             ->when($request->filled('shift'), fn ($q) => $q->where('f.shift', $request->integer('shift')))
-            ->when($request->filled('user_id') && $user->role !== 'karu', fn ($q) => $q->where('f.user_id', $request->integer('user_id')));
+            ->when($request->filled('user_id'), fn ($q) => $q->where('f.user_id', $request->integer('user_id')));
         $checks = DB::table('evaluation_forms as f')
             ->join('evaluation_checks as c', 'c.evaluation_form_id', '=', 'f.id')
             ->tap($filter)
