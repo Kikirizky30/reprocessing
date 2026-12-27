@@ -1,5 +1,5 @@
 <x-layouts.app title="Monitoring Karu">
-{{-- Monitoring Daily: dari Form Rekapan karu (termasuk planning) + planning jadwal PPIC yang belum diisi karu — App\Services\MonitoringDailyService. --}}
+{{-- Monitoring Daily: hasil dari Form Rekapan karu, planning dari jadwal PPIC — App\Services\MonitoringDailyService. --}}
 <div x-data="monitoringDaily(@js([
         'filters' => $filters,
         'endpoint' => route('forms.monitoring.data'),
@@ -145,16 +145,18 @@
                     <x-info-tip>
                         <ul>
                             <li><b>Actual</b> (batang) = Hasil OK + Reject + Hasil NC (pcs)</li>
-                            <li><b>Planning</b> (batang) = jumlah Qty planning semua PRO di mesin itu (pcs)</li>
+                            <li><b>Planning</b> (batang) = jumlah qty planning hari semua PRO di jadwal PPIC untuk mesin itu (pcs)</li>
                             <li><b>Actual / Planning %</b> (garis) = Actual ÷ Planning × 100. Titik hijau ≥ 100%, kuning 90–99%, merah &lt; 90%.</li>
+                            <li><b>Klik batang</b> untuk melihat ringkasan inputan karu mesin itu di bawah</li>
                         </ul>
-                        <div class="info-src">Sumber: Form Rekapan karu pada tanggal &amp; shift yang sedang difilter (grup mesin bila dipilih) — isian Qty planning dan Hasil OK / Reject / NC. PRO di jadwal PPIC yang belum diisi karu tetap tampil dengan qty planning hari dari jadwal (actual 0 sampai karu input); khusus tampilan semua shift, karena jadwal tidak dibagi per shift.</div>
+                        <div class="info-src">Sumber: <b>Planning</b> dari jadwal PPIC (Qty planning hari, atau Planning PCS bila kosong; PRO yang di-Cancel tidak dihitung). <b>Actual</b> dari Form Rekapan karu — isian Hasil OK / Reject / NC. Qty planning yang diisi karu tidak dipakai di sini. Jadwal tidak dibagi per shift, jadi Planning hanya tampil saat Shift = Semua.</div>
                     </x-info-tip>
                         <button type="button" class="md-full-btn" @click="toggleFull('ch-md-eff')" :title="full === 'ch-md-eff' ? 'Kecilkan (Esc)' : 'Perbesar grafik'" :aria-label="full === 'ch-md-eff' ? 'Kecilkan grafik' : 'Perbesar grafik ke layar penuh'">
                             <x-icon name="maximize-2" :size="16" x-show="full !== 'ch-md-eff'" /><x-icon name="minimize-2" :size="16" x-show="full === 'ch-md-eff'" x-cloak />
                         </button>
                 </span>
-                <div id="ch-md-eff" class="mt-1 min-h-[300px]"></div>
+                <div id="ch-md-eff" class="mt-1 min-h-[300px] cursor-pointer"></div>
+                <div class="text-[11.5px] text-center" style="color:var(--md-muted)" x-show="d?.machines.length">Klik batang mesin untuk melihat ringkasan inputan karu</div>
             </div>
             <div class="md-tile xl:col-span-3" :class="full === 'ch-md-ng' && 'md-full'">
                 <span class="flex items-center gap-1 min-w-0">
@@ -172,6 +174,49 @@
                         </button>
                 </span>
                 <div id="ch-md-ng" class="mt-1 min-h-[300px] cursor-pointer"></div>
+            </div>
+        </div>
+
+        {{-- ===================== INPUTAN KARU: muncul saat batang Actual / Planning diklik ===================== --}}
+        <div class="md-tile" id="md-input-detail" x-show="inp" x-cloak>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="md-pill" x-text="inp ? 'Inputan karu ' + inp.code : ''"></span>
+                <button type="button" class="md-full-btn" @click="inp = null" title="Tutup ringkasan inputan karu" aria-label="Tutup ringkasan inputan karu"><x-icon name="x" :size="18" /></button>
+            </div>
+            <div class="text-[12.5px] mt-1.5" style="color:var(--md-muted)"
+                 x-text="inp ? shortDate(d.filters.date) + (d.filters.shift ? ' · Shift ' + d.filters.shift : ' · semua shift') + ' · Actual ' + num(inp.pcs) + ' pcs · Planning ' + (inp.planned_qty ? num(inp.planned_qty) + ' pcs' : (d.filters.shift ? 'tidak dibagi per shift' : 'belum ada di jadwal')) + (inp.productivity === null ? '' : ' · ' + num(inp.productivity, 1) + '%') : ''"></div>
+            <div class="text-[13px] py-5 text-center" style="color:var(--md-muted)" x-show="inp && !inp.inputs.length">Belum ada inputan karu untuk mesin ini</div>
+            <div class="overflow-x-auto mt-2" x-show="inp?.inputs.length">
+                <table class="tbl text-[12.5px]">
+                    <thead><tr>
+                        <th>Shift</th><th>Karu</th><th>No. PRO</th><th>Customer</th>
+                        <th class="num">OK</th><th class="num">Reject</th><th class="num">NC</th><th class="num">Total (pcs)</th>
+                        <th class="num">Jam kerja</th><th class="num">Set Up</th><th class="num">Downtime</th><th></th>
+                    </tr></thead>
+                    <tbody>
+                        <template x-for="r in (inp?.inputs || [])" :key="r.id">
+                            <tr>
+                                <td class="font-semibold tabular-nums" x-text="'Shift ' + r.shift"></td>
+                                <td class="!whitespace-normal min-w-[120px]" x-text="r.karu"></td>
+                                <td class="font-medium tabular-nums"><span x-text="r.order_no || '(tanpa PRO)'"></span><span x-show="r.pro_manual" class="chip chip-warn !text-[10.5px] ml-1" title="PRO diketik manual oleh karu, tidak ada di Jadwal Produksi saat disimpan">Manual</span></td>
+                                <td class="!whitespace-normal min-w-[140px]"><span x-text="r.customer || '–'"></span><span class="block text-[11px]" style="color:var(--md-muted)" x-show="r.dimension" x-text="r.dimension"></span></td>
+                                <td class="num" x-text="num(r.ok)"></td>
+                                <td class="num" x-text="num(r.reject)"></td>
+                                <td class="num" x-text="num(r.nc)"></td>
+                                <td class="num font-semibold" x-text="num(r.pcs)"></td>
+                                <td class="num" x-text="num(r.working_minutes) + ' mnt'"></td>
+                                <td class="num" x-text="num(r.setup_minutes) + ' mnt'"></td>
+                                <td class="num" x-text="num(r.dt_minutes) + ' mnt'"></td>
+                                <td class="text-right"><a :href="r.url" class="btn !h-8">Detail</a></td>
+                            </tr>
+                        </template>
+                    </tbody>
+                    <tfoot x-show="inp?.inputs.length > 1"><tr class="font-semibold">
+                        <td colspan="4">Total</td>
+                        <td class="num" x-text="num(inpSum('ok'))"></td><td class="num" x-text="num(inpSum('reject'))"></td><td class="num" x-text="num(inpSum('nc'))"></td><td class="num" x-text="num(inpSum('pcs'))"></td>
+                        <td class="num" x-text="num(inpSum('working_minutes')) + ' mnt'"></td><td class="num" x-text="num(inpSum('setup_minutes')) + ' mnt'"></td><td class="num" x-text="num(inpSum('dt_minutes')) + ' mnt'"></td><td></td>
+                    </tr></tfoot>
+                </table>
             </div>
         </div>
 
@@ -240,7 +285,7 @@
             <x-info-tip>
                 <ul>
                     <li><b>Cutting time</b> = Jam kerja − (Downtime + Set Up + Bongkar); % = Cutting time ÷ Jam kerja. Hijau = mencapai target mesin, merah = di bawah.</li>
-                    <li><b>Actual / Plan</b> = Total pcs aktual ÷ Qty planning × 100</li>
+                    <li><b>Actual / Plan</b> = Total pcs aktual ÷ Qty planning jadwal PPIC × 100 (hanya saat Shift = Semua)</li>
                     <li><b>Baris downtime / set up</b>: MNT = jumlah menit, FREQ = berapa kali diisi, % = menit ÷ jam kerja. Bongkar masuk kelompok Set Up.</li>
                     <li><b>Total downtime</b> = menit Downtime + Set Up + Bongkar dan % terhadap jam kerja</li>
                     <li><b>Downtime {{ \App\Services\KaruFormService::followUpMinutes() }} mnt ke atas</b> (kotak kuning): root cause, tindakan perbaikan, status OPEN / CLOSE, PIC &amp; foto yang diisi karu.</li>
@@ -273,7 +318,7 @@
                                         <div class="md-box">
                                             <div class="md-box-label">Actual / Plan</div>
                                             <div class="md-box-val" x-text="m.productivity === null ? '-' : num(m.productivity, 0) + '%'"></div>
-                                            <div class="md-box-sub" x-text="m.planned_qty ? num(m.pcs) + ' / ' + num(m.planned_qty) + ' pcs' : 'belum ada planning'"></div>
+                                            <div class="md-box-sub" x-text="m.planned_qty ? num(m.pcs) + ' / ' + num(m.planned_qty) + ' pcs' : (d.filters.shift ? 'planning tidak per shift' : 'belum ada planning')"></div>
                                         </div>
                                     </div>
                                 </td>

@@ -79,39 +79,20 @@ class MonitoringDailyTest extends TestCase
         $this->assertArrayNotHasKey('karus', $forKaru);
         $this->assertSame([1, 2], $forKaru['shifts']);
 
+        // klik batang Actual / Planning: inputan karu apa adanya, satu baris per PRO per form, urut shift; nama karu tampil untuk karu juga
+        $rows = $this->actingAs($this->karu)->getJson('/forms/monitoring/data?date=2026-11-20')->json('machines.0.inputs');
+        $this->assertSame([[1, '500000451041', 500, 0, 0, 500, 240, 20, 15], [1, '500000451529', 900, 0, 0, 900, 240, 0, 0], [2, '500000451041', 300, 10, 0, 310, 240, 10, 5], [2, null, 50, 0, 0, 50, 60, 0, 40]],
+            array_map(fn ($i) => [$i['shift'], $i['order_no'], $i['ok'], $i['reject'], $i['nc'], $i['pcs'], $i['working_minutes'], $i['setup_minutes'], $i['dt_minutes']], $rows));
+        $this->assertSame(['Karu', 'RINNAI INDONESIA'], [$rows[0]['karu'], $rows[0]['customer']]);
+        $this->assertSame($card['pcs'], array_sum(array_column($rows, 'pcs')));
+        $this->actingAs($this->karu)->get($rows[0]['url'])->assertOk();
+
         // filter shift ikut: shift 1 saja → hanya isian shift 1
         $shift1 = $this->actingAs($admin)->getJson('/forms/monitoring/data?date=2026-11-20&shift=1')->json('machines.0.pros');
         $this->assertSame([['500000451041', 20, 15], ['500000451529', 0, 0]], array_map(fn ($r) => [$r['order_no'], $r['setup_minutes'], $r['dt_minutes']], $shift1));
     }
 
-    public function test_same_pro_running_twice_in_a_day_counts_only_the_first_planning_qty(): void
-    {
-        $this->karu = User::create(['name' => 'Karu', 'username' => 'karu1', 'password' => 'rahasia123', 'role' => 'karu', 'is_active' => true]);
-        $admin = User::create(['name' => 'Admin', 'username' => 'adm1', 'password' => 'rahasia123', 'role' => 'produksi', 'is_active' => true]);
-        $machine = Machine::create(['code' => 'CUTP-508', 'type' => 'CUTP']);
-        $other = Machine::create(['code' => 'CUTP-509', 'type' => 'CUTP']);
-
-        // PRO 451041 jalan di shift 1 lalu lanjut shift 2 (karu shift 2 mengisi ulang planning-nya), PRO 451529 sekali;
-        // PRO 451041 juga jalan di mesin lain: planning mesin itu tetap dihitung sendiri
-        $this->form('2026-11-20', 2, [
-            ['machine_id' => $machine->id, 'order_no' => '500000451041', 'planned_qty' => 900, 'working_minutes' => 480, 'ok_qty' => 400],
-        ]);
-        $this->form('2026-11-20', 1, [
-            ['machine_id' => $machine->id, 'order_no' => '500000451041', 'planned_qty' => 1000, 'planned_start' => '07:00', 'working_minutes' => 480, 'ok_qty' => 500],
-            ['machine_id' => $machine->id, 'order_no' => '500000451529', 'planned_qty' => 300, 'working_minutes' => 60, 'ok_qty' => 100],
-            ['machine_id' => $other->id, 'order_no' => '500000451041', 'planned_qty' => 1000, 'working_minutes' => 480, 'ok_qty' => 700],
-        ]);
-
-        $d = $this->actingAs($admin)->getJson('/forms/monitoring/data?date=2026-11-20')->assertOk()->json();
-        // CUTP-508: 1000 (yang pertama, shift 1) + 300, bukan 1000 + 900 + 300; CUTP-509 punya planning sendiri 1000
-        $this->assertSame([['CUTP-508', 1300], ['CUTP-509', 1000]], array_map(fn ($m) => [$m['code'], $m['planned_qty']], $d['machines']));
-        $this->assertEquals([76.9, 70.0], [$d['machines'][0]['productivity'], $d['machines'][1]['productivity']]); // 1000 ÷ 1300, 700 ÷ 1000
-        $this->assertSame([2300, 2300], [$d['kpi']['planned_qty'], $d['month']['days'][19]['target']]);
-        // filter shift 2 saja: planning shift itu yang dipakai
-        $this->assertSame(900, $this->actingAs($admin)->getJson('/forms/monitoring/data?date=2026-11-20&shift=2')->json('kpi.planned_qty'));
-    }
-
-    public function test_ppic_schedule_planning_shows_before_karu_input_and_gives_way_to_karu_planning(): void
+    public function test_planning_comes_only_from_the_ppic_schedule(): void
     {
         $this->karu = User::create(['name' => 'Karu', 'username' => 'karu1', 'password' => 'rahasia123', 'role' => 'karu', 'is_active' => true]);
         $admin = User::create(['name' => 'Admin', 'username' => 'adm1', 'password' => 'rahasia123', 'role' => 'produksi', 'is_active' => true]);
@@ -121,23 +102,27 @@ class MonitoringDailyTest extends TestCase
             'schedule_date' => '2026-12-22', 'machine_id' => $m->id, 'order_no' => $pro, 'daily_planned_qty' => $daily, 'planned_qty' => $total,
             'start_at' => $start, 'source' => 'import', 'created_at' => now(), 'updated_at' => now(),
         ]);
-        $schedule($running, '500000454683', 5000, 20000);   // karu sudah input PRO ini (ditulis tanpa awalan 500000): planning karu yang dipakai
+        $schedule($running, '500000454683', 5000, 20000);   // karu mengisi planning 4000 untuk PRO ini: diabaikan
         $schedule($running, '500000454700', null, 1200);    // belum diinput karu: dari jadwal (planning pcs, tanpa qty hari)
         $schedule($notStarted, '500000454805', 8000, 34824, '2026-12-22 07:30:00'); // mesin belum mulai sama sekali
         $schedule($notStarted, '500000454999', 3000, 3000); // PRO di-Cancel supervisor: tidak dihitung
         DB::table('schedule_pro_statuses')->insert(['order_no' => '500000454999', 'status' => 'cancel', 'created_at' => now(), 'updated_at' => now()]);
+        $unscheduled = Machine::create(['code' => 'CUTP-503', 'type' => 'CUTP']); // tidak ada di jadwal, tapi karu input
         $this->form('2026-12-22', 1, [
-            ['machine_id' => $running->id, 'order_no' => '454683', 'planned_qty' => 4000, 'working_minutes' => 240, 'ok_qty' => 1500],
+            ['machine_id' => $running->id, 'order_no' => '454683', 'planned_qty' => 4000, 'planned_start' => '09:00', 'working_minutes' => 240, 'ok_qty' => 1500],
+            ['machine_id' => $unscheduled->id, 'order_no' => '500000455000', 'planned_qty' => 700, 'working_minutes' => 240, 'ok_qty' => 600],
         ]);
 
         $d = $this->actingAs($admin)->getJson('/forms/monitoring/data?date=2026-12-22')->assertOk()->json();
 
-        $this->assertSame([['CUTP-501', 5200, 1500, null], ['CUTP-502', 8000, 0, '07:30']],
+        $this->assertSame([['CUTP-501', 6200, 1500, null], ['CUTP-502', 8000, 0, '07:30'], ['CUTP-503', 0, 600, null]],
             array_map(fn ($m) => [$m['code'], $m['planned_qty'], $m['pcs'], $m['planned_start']], $d['machines']));
-        $this->assertSame([13200, 13200], [$d['kpi']['planned_qty'], $d['month']['days'][21]['target']]);
-        // jadwal tidak dibagi per shift: filter shift hanya memakai planning Form Rekapan
+        $this->assertEquals([24.2, 0, null], array_column($d['machines'], 'productivity')); // 1500 ÷ 6200
+        $this->assertSame([1, 0, 1], array_map(fn ($m) => count($m['inputs']), $d['machines'])); // CUTP-502 belum ada inputan
+        $this->assertSame([14200, 14200], [$d['kpi']['planned_qty'], $d['month']['days'][21]['target']]);
+        // jadwal tidak dibagi per shift: filter shift tidak menampilkan planning
         $shift1 = $this->actingAs($admin)->getJson('/forms/monitoring/data?date=2026-12-22&shift=1')->json();
-        $this->assertSame([['CUTP-501', 4000]], array_map(fn ($m) => [$m['code'], $m['planned_qty']], $shift1['machines']));
+        $this->assertSame([['CUTP-501', 0, null], ['CUTP-503', 0, null]], array_map(fn ($m) => [$m['code'], $m['planned_qty'], $m['productivity']], $shift1['machines']));
     }
 
     public function test_monitoring_daily_numbers_come_from_karu_production_forms(): void
@@ -153,23 +138,25 @@ class MonitoringDailyTest extends TestCase
         $setup = FormOption::create(['group' => 'setup', 'label' => 'Setting Awal']);
         $bongkar = FormOption::create(['group' => 'bongkar', 'label' => 'Bongkar Pasang Cekam']);
 
+        // planning dari jadwal PPIC; dua PRO di mesin yang sama dijumlah, start = paling awal. CUTP-509 belum ada hasil.
+        foreach ([[$m508, 1000, '07:00'], [$laser, 999, '07:00'], [$m509, 300, '08:00'], [$m505, 200, '13:00'], [$m505, 400, '07:30']] as $n => [$m, $qty, $start]) {
+            DB::table('production_schedules')->insert(['schedule_date' => '2026-11-20', 'machine_id' => $m->id, 'order_no' => '50000046000'.$n, 'daily_planned_qty' => $qty,
+                'start_at' => "2026-11-20 {$start}:00", 'source' => 'import', 'created_at' => now(), 'updated_at' => now()]);
+        }
         $this->form('2026-11-20', 1, [
-            ['machine_id' => $m508->id, 'planned_start' => '07:00', 'planned_qty' => 1000, 'working_minutes' => 480, 'cutting_minutes' => 400, 'std_output' => 100, 'act_output' => 90,
+            ['machine_id' => $m508->id, 'working_minutes' => 480, 'cutting_minutes' => 400, 'std_output' => 100, 'act_output' => 90,
                 'ok_qty' => 700, 'second_grade_qty' => 50, 'reject_reason' => 'Penyok ujung', 'nc_qty' => 50, 'problems' => [
                     ['kind' => 'dt', 'form_option_id' => $briefing->id, 'minutes' => 30],
                     ['kind' => 'dt', 'form_option_id' => $briefing->id, 'minutes' => 10],
                     ['kind' => 'dt', 'form_option_id' => null, 'other_text' => 'Tunggu forklift', 'minutes' => 15],
                     ['kind' => 'setup', 'form_option_id' => $setup->id, 'minutes' => 20],
                 ]],
-            ['machine_id' => $laser->id, 'planned_start' => '07:00', 'planned_qty' => 999, 'working_minutes' => 480, 'cutting_minutes' => 480, 'ok_qty' => 999],
-            // planning sudah diisi di Form Rekapan, hasil produksi belum ada
-            ['machine_id' => $m509->id, 'planned_start' => '08:00', 'planned_qty' => 300, 'working_minutes' => 0, 'cutting_minutes' => 0, 'ok_qty' => 0],
+            ['machine_id' => $laser->id, 'working_minutes' => 480, 'cutting_minutes' => 480, 'ok_qty' => 999],
         ]);
-        // planning per PRO di Form Rekapan: dua PRO di mesin yang sama dijumlah, start = paling awal
         $this->form('2026-11-20', 2, [
-            ['machine_id' => $m505->id, 'planned_start' => '13:00', 'planned_qty' => 200, 'working_minutes' => 480, 'cutting_minutes' => 450, 'ok_qty' => 300, 'nc_qty' => 30,
+            ['machine_id' => $m505->id, 'working_minutes' => 480, 'cutting_minutes' => 450, 'ok_qty' => 300, 'nc_qty' => 30,
                 'problems' => [['kind' => 'bongkar', 'form_option_id' => $bongkar->id, 'minutes' => 30]]],
-            ['machine_id' => $m505->id, 'planned_start' => '07:30', 'planned_qty' => 400, 'working_minutes' => 0, 'cutting_minutes' => 0, 'ok_qty' => 0],
+            ['machine_id' => $m505->id, 'working_minutes' => 0, 'cutting_minutes' => 0, 'ok_qty' => 0],
         ]);
         $this->form('2026-11-19', 1, [
             ['machine_id' => $m508->id, 'working_minutes' => 480, 'cutting_minutes' => 480, 'std_output' => 100, 'ok_qty' => 400],

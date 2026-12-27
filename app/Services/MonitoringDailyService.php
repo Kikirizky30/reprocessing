@@ -8,14 +8,14 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Monitoring Karu (layout "Monitoring Daily"): murni dari Form Rekapan yang diisi Kepala Regu.
+ * Monitoring Karu (layout "Monitoring Daily"): hasil produksi dari Form Rekapan Kepala Regu, planning dari jadwal PPIC.
  *
  * Sumber data:
- *  - production_forms (form_date, shift) + production_form_items (mesin, start jam & qty planning, waktu kerja,
+ *  - production_forms (form_date, shift) + production_form_items (mesin, waktu kerja,
  *    std output, OK / Reject (= NG) / NC) — Form Rekapan
  *  - production_form_problems (kind setup|bongkar|dt, menit) — 1 baris = 1 kejadian (FREQ); Bongkar masuk kelompok Set Up
- *  - production_schedules (jadwal PPIC): qty planning hari PRO yang belum punya planning di Form Rekapan, supaya
- *    planning tetap tampil walau karu belum mulai input (hanya tampilan semua shift; jadwal tidak dibagi per shift)
+ *  - production_schedules (jadwal PPIC): satu-satunya sumber planning (start jam & qty planning hari). Qty planning yang diisi
+ *    karu di Form Rekapan tidak dipakai. Hanya tampilan semua shift; jadwal tidak dibagi per shift
  *
  * Cutting time = waktu kerja − (Downtime + Set Up + Bongkar), dihitung per PRO (bukan isian cutting time karu).
  *  - machines (type = grup mesin dari awalan kode, area, target_efficiency, daily_target_pcs)
@@ -166,7 +166,7 @@ class MonitoringDailyService
         return $stdPcs > 0 ? round($pcsWithStd / $stdPcs * 100, 1) : null;
     }
 
-    /** PRODUCTIVITY (%) = total pcs ÷ qty planning (Form Rekapan, atau jadwal PPIC bila karu belum mengisi) × 100. */
+    /** PRODUCTIVITY (%) = total pcs ÷ qty planning (jadwal PPIC) × 100. */
     public static function productivity(float $pcs, float $plannedQty): ?float
     {
         return $plannedQty > 0 ? round($pcs / $plannedQty * 100, 1) : null;
@@ -218,7 +218,7 @@ class MonitoringDailyService
             ->when($f['groups'], fn ($q) => $q->whereIn('m.type', $f['groups']))
             ->when($f['area_id'], fn ($q) => $q->where('m.area_id', $f['area_id']))
             ->when($f['shift'], fn ($q) => $q->where('f.shift', $f['shift']))
-            ->select('i.id', 'f.form_date', 'f.shift', 'u.name as karu_name', 'f.by_substitute', 'sub.name as substitute_for_name', 'i.order_no', 'i.pro_manual', 'i.dimension', 'i.machine_id', 'm.code', 'm.target_efficiency', 'm.daily_target_pcs',
+            ->select('i.id', 'i.production_form_id', 'f.form_date', 'f.shift', 'u.name as karu_name', 'f.by_substitute', 'sub.name as substitute_for_name', 'i.order_no', 'i.pro_manual', 'i.dimension', 'i.machine_id', 'm.code', 'm.target_efficiency', 'm.daily_target_pcs',
                 'i.ok_qty', 'i.second_grade_qty', 'i.reject_reason', 'i.nc_qty', 'i.working_minutes', 'i.std_output', 'i.act_output', 'l.loss_minutes')
             ->get()
             ->map(function ($r) {
@@ -228,6 +228,7 @@ class MonitoringDailyService
 
                 return (object) [
                     'id' => (int) $r->id,
+                    'form_id' => (int) $r->production_form_id,
                     'date' => substr((string) $r->form_date, 0, 10),
                     'shift' => (int) $r->shift,
                     // karu pengisi Form Rekapan, mis. "Budi (Pengganti Kurniawan)" (sama dengan karuLabel di form)
@@ -240,6 +241,8 @@ class MonitoringDailyService
                     'target_efficiency' => $r->target_efficiency !== null ? (float) $r->target_efficiency : null,
                     'daily_target_pcs' => $r->daily_target_pcs !== null ? (int) $r->daily_target_pcs : null,
                     'pcs' => $pcs,
+                    'ok' => (int) $r->ok_qty,
+                    'nc' => (int) $r->nc_qty,
                     'ng' => (int) $r->second_grade_qty, // NG = Reject
                     'ng_reason' => $r->reject_reason !== null && trim($r->reject_reason) !== '' ? trim($r->reject_reason) : null,
                     'work' => (int) $r->working_minutes,
@@ -298,55 +301,14 @@ class MonitoringDailyService
     }
 
     /**
-     * Planning per PRO: dari Form Rekapan (start jam & qty planning yang diisi karu), ditambah jadwal PPIC untuk PRO
-     * yang belum ada planning-nya di Form Rekapan pada tanggal & mesin itu.
+     * Planning per PRO, hanya dari jadwal PPIC: qty planning hari, atau planning pcs bila tidak ada. PRO yang di-Cancel supervisor
+     * tidak dihitung. Jadwal tidak dibagi per shift, jadi tampilan per shift tidak punya planning.
      */
     private function planning(string $from, string $to, array $f): Collection
     {
-        $karu = $this->karuPlanning($from, $to, $f);
-
-        return $f['shift'] ? $karu : $karu->concat($this->schedulePlanning($from, $to, $f, $karu))->values();
-    }
-
-    /** Planning dari Form Rekapan: start jam & qty planning per PRO (satu baris item = satu pekerjaan). */
-    private function karuPlanning(string $from, string $to, array $f): Collection
-    {
-        return DB::table('production_form_items as i')
-            ->join('production_forms as f', 'f.id', '=', 'i.production_form_id')
-            ->join('machines as m', 'm.id', '=', 'i.machine_id')
-            ->whereNull('f.deleted_at')
-            ->whereBetween('f.form_date', [$from, $to])
-            ->where(fn ($q) => $q->whereNotNull('i.planned_qty')->orWhereNotNull('i.planned_start'))
-            ->when($f['groups'], fn ($q) => $q->whereIn('m.type', $f['groups']))
-            ->when($f['area_id'], fn ($q) => $q->where('m.area_id', $f['area_id']))
-            ->when($f['shift'], fn ($q) => $q->where('f.shift', $f['shift']))
-            ->select('f.form_date', 'f.shift', 'i.id', 'i.sort', 'i.order_no', 'i.machine_id', 'm.code', 'm.target_efficiency', 'i.planned_start', 'i.planned_qty as qty')
-            ->orderBy('f.form_date')->orderBy('f.shift')->orderBy('i.sort')->orderBy('i.id')
-            ->get()
-            // PRO yang sama jalan beberapa kali dalam sehari di mesin yang sama: qty planning diambil yang pertama diisi saja (tidak dijumlah)
-            ->groupBy(fn ($r) => $r->order_no ? substr((string) $r->form_date, 0, 10).'|'.$r->machine_id.'|'.$r->order_no : 'row|'.$r->id)
-            ->map(fn (Collection $g) => $g->first(fn ($r) => $r->qty !== null) ?? $g->first())
-            ->values()
-            ->map(fn ($r) => (object) [
-                'date' => substr((string) $r->form_date, 0, 10),
-                'machine_id' => (int) $r->machine_id,
-                'code' => $r->code,
-                'target_efficiency' => $r->target_efficiency !== null ? (float) $r->target_efficiency : null,
-                'start' => $r->planned_start ? substr((string) $r->planned_start, 0, 5) : null,
-                'qty' => (int) $r->qty,
-                'order_no' => $r->order_no,
-            ]);
-    }
-
-    /**
-     * Planning dari jadwal PPIC (qty planning hari, atau planning pcs bila tidak ada) untuk PRO yang belum ada planning-nya
-     * di Form Rekapan pada tanggal & mesin yang sama. PRO yang di-Cancel supervisor tidak dihitung.
-     *
-     * @param  Collection<int, object>  $karu
-     */
-    private function schedulePlanning(string $from, string $to, array $f, Collection $karu): Collection
-    {
-        $taken = $karu->filter(fn ($p) => $p->order_no)->map(fn ($p) => $p->date.'|'.$p->machine_id.'|'.self::proKey($p->order_no))->flip();
+        if ($f['shift']) {
+            return collect();
+        }
 
         return DB::table('production_schedules as s')
             ->join('machines as m', 'm.id', '=', 's.machine_id')
@@ -371,17 +333,7 @@ class MonitoringDailyService
                     'qty' => (int) ($r->daily_planned_qty ?? $r->planned_qty),
                     'order_no' => $r->order_no,
                 ];
-            })
-            ->reject(fn ($p) => $p->order_no && $taken->has($p->date.'|'.$p->machine_id.'|'.self::proKey($p->order_no)))
-            ->values();
-    }
-
-    /** Kunci pencocokan PRO: 6 digit terakhir, karena karu kadang menulis PRO tanpa awalan 500000. */
-    private static function proKey(string $orderNo): string
-    {
-        $digits = preg_replace('/\D/', '', $orderNo);
-
-        return $digits !== '' ? substr($digits, -6) : strtoupper(trim($orderNo));
+            });
     }
 
     // ---------------------------------------------------------------- blok
@@ -412,7 +364,7 @@ class MonitoringDailyService
 
     /**
      * Per tanggal dalam bulan: total pcs, target harian, menit setup & downtime.
-     * Target harian = Σ per mesin: qty planning (Form Rekapan); jika tidak ada planning → daily_target_pcs mesin;
+     * Target harian = Σ per mesin: qty planning (jadwal PPIC); jika tidak ada planning → daily_target_pcs mesin;
      * jika kosong juga → Std Output × cutting time dari Form Rekapan. Set Up termasuk Bongkar.
      *
      * @return list<array{date: string, day: int, pcs: int, target: ?int, setup: int, downtime: int}>
@@ -506,6 +458,7 @@ class MonitoringDailyService
                 'ng_rate' => self::percent($ng, $pcs, 2) ?? 0,
                 'pros' => self::proRows($rows, $probs, $customers),
                 'ng_pros' => self::ngProRows($rows, $customers),
+                'inputs' => self::inputRows($rows, $probs, $customers),
                 // downtime panjang dengan root cause, tindakan perbaikan, status & PIC (urut menit terbesar)
                 'follow_ups' => $probs->pluck('follow_up')->filter()->sortByDesc('minutes')->values()->all(),
                 'table' => [
@@ -596,6 +549,42 @@ class MonitoringDailyService
                 ];
             })
             ->sortByDesc('ng')->values()->all();
+    }
+
+    /**
+     * Ringkasan inputan karu satu mesin saat batang "Presentase actual / planning" diklik: satu baris = satu PRO di satu Form Rekapan,
+     * urut shift. Nama karu tampil untuk semua role karena karu boleh melihat Form Rekapan karu lain.
+     *
+     * @param  Collection<int, object>  $rows  baris item (PRO) mesin ini
+     * @param  Collection<int, object>  $probs  problem Set Up / DT mesin ini
+     * @param  Collection<string, string>  $customers
+     * @return list<array<string, mixed>>
+     */
+    public static function inputRows(Collection $rows, Collection $probs, Collection $customers): array
+    {
+        $probsByItem = $probs->groupBy('item_id');
+
+        return $rows->sortBy([['shift', 'asc'], ['id', 'asc']])->map(function ($r) use ($probsByItem, $customers) {
+            $p = $probsByItem->get($r->id, collect());
+
+            return [
+                'id' => $r->id,
+                'url' => route('forms.production.show', $r->form_id),
+                'shift' => $r->shift,
+                'karu' => $r->karu,
+                'order_no' => $r->order_no,
+                'pro_manual' => $r->pro_manual,
+                'customer' => $r->order_no ? $customers->get($r->order_no) : null,
+                'dimension' => $r->dimension,
+                'ok' => $r->ok,
+                'reject' => $r->ng,
+                'nc' => $r->nc,
+                'pcs' => $r->pcs,
+                'working_minutes' => $r->work,
+                'setup_minutes' => (int) $p->where('kind', 'setup')->sum('minutes'),
+                'dt_minutes' => (int) $p->where('kind', 'dt')->sum('minutes'),
+            ];
+        })->values()->all();
     }
 
     /**

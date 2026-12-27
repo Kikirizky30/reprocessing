@@ -1358,6 +1358,7 @@ Alpine.data('monitoringDaily', (cfg) => ({
     full: null, // id grafik yang sedang dibuka layar penuh
     pro: null, // kartu mesin yang sedang dibuka rincian PRO-nya
     ng: null, // batang NG tertinggi yang diklik: PRO & keterangan NG mesin itu
+    inp: null, // batang Actual / Planning yang diklik: ringkasan inputan karu mesin itu
     showLoss: false, // grafik Set Up & Downtime bulanan disembunyikan sampai diminta
     mFocus: null, // rincian per mesin: null = tersembunyi, 'all' = semua mesin, angka = id mesin yang diklik di grafik Performance
 
@@ -1412,6 +1413,7 @@ Alpine.data('monitoringDaily', (cfg) => ({
             // popup rincian PRO yang terbuka ikut data baru (tertutup bila mesinnya tidak ada lagi di filter baru)
             if (this.pro) this.pro = data.machines.find(m => m.machine_id === this.pro.machine_id && m.pros?.length) || null;
             if (this.ng) this.ng = data.ng_top.find(r => r.machine_id === this.ng.machine_id) || null;
+            if (this.inp) this.inp = data.machines.find(m => m.machine_id === this.inp.machine_id) || null;
             if (typeof this.mFocus === 'number' && !data.machines.some(m => m.machine_id === this.mFocus)) this.mFocus = null;
             if (!this.pro) document.body.style.overflow = this.full ? 'hidden' : '';
             this.$nextTick(() => this.renderAll());
@@ -1483,6 +1485,17 @@ Alpine.data('monitoringDaily', (cfg) => ({
         this.ng = row;
         this.$nextTick(() => document.getElementById('md-ng-detail')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
     },
+
+    /* Klik batang Actual / Planning: ringkasan inputan karu (per shift & PRO) mesin itu di bawah grafik. */
+    openInputs(row) {
+        if (!row) return;
+        if (this.full) this.toggleFull(this.full);
+        this.inp = row;
+        // x-show baru menampilkan panel di frame berikutnya: gulir setelah panel tergambar
+        const go = () => document.getElementById('md-input-detail')?.scrollIntoView({ block: 'nearest' });
+        this.$nextTick(() => requestAnimationFrame(() => requestAnimationFrame(go)));
+    },
+    inpSum(key) { return (this.inp?.inputs || []).reduce((s, r) => s + r[key], 0); },
 
     /* Rincian PRO satu mesin: PRO mana yang menyumbang Set Up & Downtime (popup dari tombol di kartu mesin). */
     openPros(m) {
@@ -1634,7 +1647,10 @@ Alpine.data('monitoringDaily', (cfg) => ({
         const effMax = Math.max(120, niceCeil(Math.max(0, ...rows.map(r => ratio(r) || 0)) * 1.1));
         const effColor = (r) => ratio(r) === null ? t.muted : (ratio(r) >= 100 ? t.good : (ratio(r) >= 90 ? t.gold : t.bad));
         this.draw('ch-md-eff', base(t, {
-            chart: { type: 'line', height: 310, toolbar: { show: false } },
+            chart: { type: 'line', height: 310, toolbar: { show: false }, events: {
+                dataPointSelection: (e, ctx, o) => this.openInputs(rows[o.dataPointIndex]),
+                xAxisLabelClick: (e, ctx, o) => o?.labelIndex >= 0 && this.openInputs(rows[o.labelIndex]),
+            } },
             series: [
                 { name: 'Actual', type: 'column', data: rows.map(r => r.pcs) },
                 { name: 'Planning', type: 'column', data: rows.map(r => r.planned_qty || null) },
@@ -1659,7 +1675,7 @@ Alpine.data('monitoringDaily', (cfg) => ({
             tooltip: { theme: t.mode, shared: true, intersect: false, custom: ({ dataPointIndex: i }) => {
                 const r = rows[i];
                 return `<div class="px-3 py-2 text-[12px]"><div class="font-semibold mb-0.5">${esc(r.code)}</div>`
-                    + `Actual ${fmt(r.pcs)} pcs · Planning ${r.planned_qty ? fmt(r.planned_qty) + ' pcs' : 'belum ada'}<br>`
+                    + `Actual ${fmt(r.pcs)} pcs · Planning ${r.planned_qty ? fmt(r.planned_qty) + ' pcs' : (this.d.filters.shift ? 'tidak dibagi per shift' : 'belum ada di jadwal')}<br>`
                     + `Actual / Planning ${ratio(r) === null ? '-' : fmt(ratio(r), 1) + '%'}</div>`;
             } },
         }));
