@@ -37,7 +37,7 @@
         ['warehouse', 'Bon Reservation', 'package', [
             ['material.index', 'Permintaan Bahan', 'package', 'material.*', $u->hasRole('karu', 'produksi', 'warehouse')],
         ]],
-        ['karu', 'Form Karu', 'clipboard-list', [
+        ['karu', 'Daily Report', 'clipboard-list', [
             ['forms.monitoring', 'Monitoring Karu', 'activity', 'forms.monitoring*', $u->hasRole('karu', 'produksi')],
             ['forms.production.index', 'Form Rekapitulasi', 'clipboard-list', 'forms.production.*', $u->hasRole('karu', 'produksi')],
             ['forms.evaluation.index', 'Form Daily Supervisor', 'clipboard-check', 'forms.evaluation.*', $u->hasRole('karu', 'produksi')],
