@@ -71,7 +71,9 @@
                         <th>Shift</th>
                         <th>Karu</th>
                         <th>Mesin · PRO · Material</th>
-                        <th class="num">Qty planning</th><th class="num">Hasil OK</th><th class="num">Set up</th><th class="num">Bongkar + DT</th><th class="text-center">DT</th><th class="text-center">Cutting time</th><th class="num">Foto</th>
+                        <th class="num">Qty planning</th><th class="num">Hasil OK</th>
+                        <th class="num">NC</th><th class="num">Reject</th>
+                        <th class="num">Set up</th><th class="num">Bongkar + DT</th><th class="text-center">DT</th><th class="text-center">Cutting time</th><th class="num">Foto</th>
                         @if ($isAdmin)<th>Diinput</th><th>Terakhir diedit</th>@endif
                         <th></th>
                     </tr></thead>
@@ -104,6 +106,8 @@
                             </td>
                             <td class="num">{{ ($plan = \App\Models\ProductionForm::plannedQtyOncePerPro($form->items)) ? $n($plan) : '–' }}</td>
                             <td class="num">{{ $n($form->items->sum('ok_qty')) }}</td>
+                            <td class="num">{{ $n($form->items->sum('nc_qty')) }}</td>
+                            <td class="num">{{ $n($form->items->sum('second_grade_qty')) }}</td>
                             <td class="num">{{ $su ? $n($su).' mnt' : '–' }}</td>
                             <td class="num">{{ $dt ? $n($dt).' mnt' : '–' }}</td>
                             <td class="text-center"><span class="chip {{ \App\Models\ProductionForm::LEVEL_CHIPS[\App\Models\ProductionForm::dtLevel($dtOnly)] }}">{{ $n($dtOnly) }} mnt</span></td>
