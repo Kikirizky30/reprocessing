@@ -408,14 +408,15 @@ class DashboardService
     private function downtimeType(array $f): array
     {
         $p = $this->periodExpr($f['period']);
-        // Set Up dihitung sebagai Planned DT, sama dengan pembagian grafik Pareto
-        $type = "CASE WHEN r.dt_type = 'unplanned' AND c.key <> 'setup' THEN 'unplanned' ELSE 'planned' END";
+        // Dikelompokkan per kolom asli, bukan per CASE: database server menolak CASE di GROUP BY (error 1055)
         $rows = $this->base('daily_downtime_summaries', $f)
             ->join('downtime_reasons as r', 'r.id', '=', 's.downtime_reason_id')
             ->join('downtime_categories as c', 'c.id', '=', 's.downtime_category_id')
-            ->selectRaw("$p AS period, $type AS dt_type, SUM(s.minutes) m")
-            ->groupByRaw("$p, $type")->get()
-            ->map(fn ($r) => (object) ['period' => substr((string) $r->period, 0, 10), 'type' => $r->dt_type, 'm' => (float) $r->m]);
+            ->selectRaw("$p AS period, r.dt_type, c.key cat_key, SUM(s.minutes) m")
+            ->groupByRaw("$p, r.dt_type, c.key")->get()
+            // Set Up dihitung sebagai Planned DT, sama dengan pembagian grafik Pareto
+            ->map(fn ($r) => (object) ['period' => substr((string) $r->period, 0, 10), 'm' => (float) $r->m,
+                'type' => $r->dt_type === 'unplanned' && $r->cat_key !== 'setup' ? 'unplanned' : 'planned']);
         $periods = $rows->pluck('period')->unique()->sort()->values();
         $working = (float) $this->base('daily_machine_summaries', $f)->sum('s.working_minutes');
         $byKey = $rows->groupBy('type');
@@ -423,7 +424,7 @@ class DashboardService
         return [
             'periods' => $periods->all(),
             'series' => collect(config('production.dt_types'))->map(function ($name, $key) use ($byKey, $periods, $working) {
-                $minutes = $byKey->get($key, collect())->pluck('m', 'period');
+                $minutes = $byKey->get($key, collect())->groupBy('period')->map(fn ($g) => $g->sum('m'));
 
                 return [
                     'key' => $key,

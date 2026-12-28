@@ -68,6 +68,20 @@ class DashboardRevisionTest extends TestCase
             array_map(fn ($m) => array_intersect_key($m, array_flip(['id', 'code', 'minutes', 'occurrences'])), $x['machines']));
     }
 
+    /** Database server menolak ekspresi CASE di GROUP BY (error 1055), padahal SQLite & MySQL 8 menerimanya. */
+    public function test_dashboard_queries_never_group_by_a_case_expression(): void
+    {
+        $queries = [];
+        DB::listen(function ($q) use (&$queries) {
+            $queries[] = $q->sql;
+        });
+        $this->actingAs($this->admin())->getJson('/dashboard/data?from=2026-11-01&to=2026-11-30')->assertOk();
+        $this->getJson('/dashboard/downtime-type?from=2026-11-01&to=2026-11-30')->assertOk();
+
+        $this->assertNotEmpty($queries);
+        $this->assertSame([], array_values(array_filter($queries, fn ($sql) => preg_match('/group by.*\bcase\b/is', $sql))));
+    }
+
     public function test_item_matrix_counts_distinct_materials_per_machine_and_iso_week(): void
     {
         $user = $this->admin();
