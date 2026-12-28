@@ -47,16 +47,19 @@
             ['quality.index', 'Input Quality Issue', 'shield-check', 'quality.*', $u->hasRole('produksi')],
         ]],
         ['master', 'Data Master', 'database', [
-            ['master.machines.index', 'Mesin', 'settings-2', 'master.machines.*', $u->isMaster()],
-            ['master.materials.index', 'Material', 'package', 'master.materials.*', $u->isMaster()],
-            ['master.customers.index', 'Customer', 'building-2', 'master.customers.*', $u->isMaster()],
-            ['master.operators.index', 'Operator', 'user-round', 'master.operators.*', $u->isMaster()],
-            ['master.downtimes.index', 'Downtime', 'timer', 'master.downtimes.*', $u->isMaster()],
-            ['master.options.index', 'Pilihan Form Karu', 'list-checks', 'master.options.*', $u->isMaster()],
+            ['master.machines.index', 'Mesin', 'settings-2', 'master.machines.*', $u->isAdmin()],
+            ['master.materials.index', 'Material', 'package', 'master.materials.*', $u->isAdmin()],
+            ['master.customers.index', 'Customer', 'building-2', 'master.customers.*', $u->isAdmin()],
+            ['master.operators.index', 'Operator', 'user-round', 'master.operators.*', $u->isAdmin()],
+            ['master.downtimes.index', 'Downtime', 'timer', 'master.downtimes.*', $u->isAdmin()],
+            ['master.options.index', 'Pilihan Form Karu', 'list-checks', 'master.options.*', $u->isAdmin()],
         ]],
         ['admin', 'Admin', 'users', [
-            ['employees.index', 'Karyawan & Akun', 'users', 'employees.*', $u->isMaster()],
-            ['activity.index', 'Log Aktivitas', 'history', 'activity.*', $u->isMaster()],
+            ['employees.index', 'Karyawan & Akun', 'users', 'employees.*', $u->isAdmin()],
+            ['activity.index', 'Log Aktivitas', 'history', 'activity.*', $u->isAdmin()],
+        ]],
+        ['backup', 'Backup', 'download', [
+            ['forms.photos.index', 'Unduh Foto', 'camera', 'forms.photos.*', $u->isMaster()],
         ]],
     ];
     $groups = collect($groups)

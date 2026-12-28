@@ -106,7 +106,7 @@ class PackingFormController extends Controller
 
     public function edit(Request $request, PackingForm $form): View
     {
-        abort_unless(KaruFormService::canEdit($request->user(), $form), 403, 'Hanya Karu pembuat form atau Admin Master yang bisa mengubah form ini.');
+        abort_unless(KaruFormService::canEdit($request->user(), $form), 403, 'Hanya Karu pembuat form, Supervisor, atau Admin yang bisa mengubah form ini.');
         $form->load(['checks.customer', 'checks.options', 'checks.attachments', 'checks.pipePhotos', 'checks.repairType', 'user']);
         $dec = fn ($v) => $v !== null ? rtrim(rtrim(number_format((float) $v, 2, ',', ''), '0'), ',') : '';
         $opt = fn ($id, $other) => $id ?? ($other ? 'other' : '');
@@ -190,7 +190,7 @@ class PackingFormController extends Controller
     {
         $u = $request->user();
         abort_if($u->role === 'karu' && $form->user_id !== $u->id, 403, 'Anda hanya bisa melihat form milik Anda sendiri.');
-        abort_if($form->trashed() && ! $u->isMaster(), 404);
+        abort_if($form->trashed() && ! $u->isAdmin(), 404);
     }
 
     private function parseDate(string $date): string

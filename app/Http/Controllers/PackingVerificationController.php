@@ -93,7 +93,7 @@ class PackingVerificationController extends Controller
 
     public function edit(Request $request, PackingVerification $form): View
     {
-        abort_unless(KaruFormService::canEdit($request->user(), $form), 403, 'Hanya Karu pembuat form atau Admin Master yang bisa mengubah form ini.');
+        abort_unless(KaruFormService::canEdit($request->user(), $form), 403, 'Hanya Karu pembuat form, Supervisor, atau Admin yang bisa mengubah form ini.');
         $form->load(['items.customer', 'items.attachments', 'user']);
         $dec = fn ($v) => $v !== null ? rtrim(rtrim(number_format((float) $v, 2, ',', ''), '0'), ',') : '';
 
@@ -170,7 +170,7 @@ class PackingVerificationController extends Controller
     /** Bisa dilihat semua karu; form terhapus hanya untuk Admin Master. */
     private function authorizeView(Request $request, PackingVerification $form): void
     {
-        abort_if($form->trashed() && ! $request->user()->isMaster(), 404);
+        abort_if($form->trashed() && ! $request->user()->isAdmin(), 404);
     }
 
     private function parseDate(string $date): string

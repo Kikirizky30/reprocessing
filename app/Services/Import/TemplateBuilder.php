@@ -151,7 +151,7 @@ class TemplateBuilder
             ['9.', 'Total Jam Kerja (menit) boleh dikosongkan, akan dihitung dari Jam Mulai – Jam Selesai. Cutting time = Jam kerja − total downtime.'],
             ['10.', 'Satu file boleh berisi 1 shift, 1 hari, atau beberapa hari sekaligus.'],
             ['11.', 'Import ulang tanggal + shift yang sama akan MENGGANTI data lama (tidak dobel). Sebelum disimpan, sistem menampilkan baris mana yang berubah. Data lama tetap tersimpan di riwayat.'],
-            ['12.', "Data yang lebih lama dari {$lock} hari hanya bisa diganti oleh Admin Master."],
+            ['12.', "Data yang lebih lama dari {$lock} hari hanya bisa diganti oleh Admin atau Supervisor."],
             ['13.', 'Simpan sebagai .xlsx (Excel Workbook), maksimal 50 MB.'],
         ];
         if ($withExamples) {

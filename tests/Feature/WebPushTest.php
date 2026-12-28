@@ -162,7 +162,7 @@ class WebPushTest extends TestCase
         }
         $this->postJson(route('push.store'), $this->body(keys: ['p256dh' => WebPush::encode("\x04".str_repeat('a', 64))]))->assertJsonValidationErrors('keys.p256dh');
         $this->postJson(route('push.store'), $this->body(keys: ['auth' => 'abc']))->assertJsonValidationErrors('keys.auth');
-        foreach (['karu', 'produksi', 'viewer'] as $role) {
+        foreach (['karu', 'viewer'] as $role) {
             $this->actingAs($this->user($role))->postJson(route('push.store'), $this->body())->assertForbidden();
         }
         $this->actingAs($this->user('karu'))->get(route('material.index'))->assertDontSee('Aktifkan notifikasi');

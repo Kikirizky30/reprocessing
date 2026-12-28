@@ -15,7 +15,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * Data master › Mesin (hanya Admin Master): tambah, ubah area / gedung / jumlah operator, aktif / nonaktif.
+ * Data master › Mesin (Admin Master, Admin & Supervisor): tambah, ubah area / gedung / jumlah operator, aktif / nonaktif.
  * Tidak ada hapus. Kode mesin dikunci setelah dibuat karena import Excel mencocokkan mesin lewat kode.
  */
 class MasterMachineController extends Controller

@@ -59,9 +59,10 @@ class AccessAndFormsTest extends TestCase
         $this->actingAs($viewer)->get('/employees')->assertForbidden();
 
         $produksi = $this->makeUser('produksi');
-        $this->actingAs($produksi)->get('/forms/produksi')->assertOk();          // boleh melihat
-        $this->actingAs($produksi)->get('/forms/produksi/create')->assertForbidden(); // tidak boleh mengisi
-        $this->actingAs($produksi)->get('/employees')->assertForbidden();
+        $this->actingAs($produksi)->get('/forms/produksi')->assertOk();
+        // akses Supervisor sama dengan Admin: ikut mengisi form (lewat kartu area) dan mengatur akun
+        $this->actingAs($produksi)->get('/forms/produksi/create')->assertRedirect(route('forms.production.day', now()->toDateString()));
+        $this->actingAs($produksi)->get('/employees')->assertOk();
 
         $karu = $this->makeUser('karu');
         $this->actingAs($karu)->get('/imports')->assertForbidden();
@@ -192,12 +193,12 @@ class AccessAndFormsTest extends TestCase
             ->assertSee('83,7%')->assertSee('0,5%'); // NG rate = reject 5 / (OK 950 + reject 5 + NC 2)
         $this->assertSame(['good', 'warn', 'warn', 'crit'], array_map(ProductionForm::cuttingLevel(...), [100.0, 99.9, 80.0, 79.9]));
 
-        // supervisor: melihat nama karu, siapa & kapan input / edit, tapi tidak bisa mengubah
+        // supervisor: melihat nama karu, siapa & kapan input / edit, dan bisa mengubah seperti Admin
         $admin = $this->makeUser('produksi');
         $this->actingAs($admin)->get($areaPage)->assertOk()
-            ->assertSee($karu->name)->assertSee('Terakhir diedit')->assertDontSee(route('forms.production.edit', $form));
+            ->assertSee($karu->name)->assertSee('Terakhir diedit')->assertSee(route('forms.production.edit', $form));
         $this->actingAs($admin)->get("/forms/produksi/{$form->id}")->assertOk()->assertSee('Terakhir diubah')->assertSee('Lihat 2 perubahan'); // OK & act output
-        $this->actingAs($admin)->get("/forms/produksi/{$form->id}/edit")->assertForbidden();
+        $this->actingAs($admin)->get("/forms/produksi/{$form->id}/edit")->assertOk();
 
         // karu lain: melihat tabel & detail beserta nama karunya, tapi tidak bisa mengubah / menghapus
         $other = $this->makeUser('karu');

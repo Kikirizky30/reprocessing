@@ -118,7 +118,7 @@ class ImportService
             $locked = $this->lockedGroups($batch->groups ?? [], $user);
             if ($locked) {
                 throw new RuntimeException('Data berikut lebih lama dari '.config('production.lock_days').
-                    ' hari dan sudah ada, hanya Admin Master yang boleh menggantinya: '.implode(', ', $locked));
+                    ' hari dan sudah ada, hanya Admin atau Supervisor yang boleh menggantinya: '.implode(', ', $locked));
             }
         }
 
@@ -439,7 +439,7 @@ class ImportService
             $groups = (clone $mine)->selectRaw('production_date d, shift s, COUNT(*) c')->groupBy('production_date', 'shift')->get()
                 ->map(fn ($g) => ['date' => Carbon::parse($g->d)->toDateString(), 'shift' => (int) $g->s, 'existing' => (int) $g->c])->all();
             if ($locked = $this->lockedGroups($groups, $user)) {
-                throw new RuntimeException('Data lebih lama dari '.config('production.lock_days').' hari hanya bisa dibatalkan Admin Master: '.implode(', ', $locked));
+                throw new RuntimeException('Data lebih lama dari '.config('production.lock_days').' hari hanya bisa dibatalkan Admin atau Supervisor: '.implode(', ', $locked));
             }
 
             $replaced = DB::table('production_reports')->where('replaced_by_batch_id', $batch->id)->whereNotNull('deleted_at');
@@ -498,7 +498,7 @@ class ImportService
                 throw new RuntimeException('Tidak ada data untuk tanggal & shift tersebut.');
             }
             if ($this->lockedGroups([['date' => $date, 'shift' => $shift, 'existing' => $count]], $user)) {
-                throw new RuntimeException('Data lebih lama dari '.config('production.lock_days').' hari hanya bisa dihapus Admin Master.');
+                throw new RuntimeException('Data lebih lama dari '.config('production.lock_days').' hari hanya bisa dihapus Admin atau Supervisor.');
             }
             $ok = (int) (clone $q)->sum('ok_qty');
             $orderIds = (clone $q)->whereNotNull('production_order_id')->distinct()->pluck('production_order_id')->all();
@@ -519,7 +519,7 @@ class ImportService
 
     public function lockedGroups(array $groups, ?User $user): array
     {
-        if ($user?->isMaster()) {
+        if ($user?->isAdmin()) {
             return [];
         }
         $limit = now()->startOfDay()->subDays(config('production.lock_days'));

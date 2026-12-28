@@ -49,12 +49,12 @@
                 <li>Sistem menampilkan tanggal + shift yang ada di file, serta data lama yang akan <b>diganti</b>.</li>
                 <li>Klik <b>Simpan</b>. Data tanggal + shift yang sama selalu diganti, <b>tidak pernah dobel</b>.</li>
                 <li>Bisa <b>back date</b>: tanggal yang terlewat tinggal diimport kapan saja.</li>
-                <li>Mengganti data yang lebih lama dari {{ config('production.lock_days') }} hari hanya bisa oleh Admin Master.</li>
+                <li>Mengganti data yang lebih lama dari {{ config('production.lock_days') }} hari hanya bisa oleh Admin atau Supervisor.</li>
             </ol>
         </div>
 
         @if ($resetCounts !== null)
-            {{-- Admin Master: kosongkan semua data hasil import (untuk uji ulang import harian / mingguan) --}}
+            {{-- Admin Master, Admin & Supervisor: kosongkan semua data hasil import (untuk uji ulang import harian / mingguan) --}}
             <div class="card card-pad" x-data="{ open: {{ $errors->hasAny(['confirmation', 'reason']) || old('confirmation') ? 'true' : 'false' }}, busy: false }"
                  style="border-color:var(--bad)">
                 <div class="flex items-start justify-between gap-3">

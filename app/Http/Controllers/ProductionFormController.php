@@ -215,7 +215,7 @@ class ProductionFormController extends Controller
 
     public function edit(Request $request, ProductionForm $form)
     {
-        abort_unless(KaruFormService::canEdit($request->user(), $form), 403, 'Hanya Karu pembuat form atau Admin Master yang bisa mengubah form ini.');
+        abort_unless(KaruFormService::canEdit($request->user(), $form), 403, 'Hanya Karu pembuat form, Supervisor, atau Admin yang bisa mengubah form ini.');
         $form->load(['items.problems.option', 'items.problems.attachments', 'items.attachments', 'user']);
 
         return view('forms.production.form', [
@@ -400,6 +400,6 @@ class ProductionFormController extends Controller
 
     private function authorizeView(Request $request, ProductionForm $form): void
     {
-        abort_if($form->trashed() && ! $request->user()->isMaster(), 404);
+        abort_if($form->trashed() && ! $request->user()->isAdmin(), 404);
     }
 }

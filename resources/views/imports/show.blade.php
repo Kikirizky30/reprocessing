@@ -28,7 +28,7 @@
             <div class="flex-1 min-w-[240px] text-[13.5px]">
                 @if ($locked)
                     <b style="color:var(--st-crit)">Tidak bisa disimpan oleh akun Anda.</b>
-                    <span>Data {{ implode(', ', $locked) }} sudah ada dan lebih lama dari {{ config('production.lock_days') }} hari, jadi penggantiannya perlu Admin Master.</span>
+                    <span>Data {{ implode(', ', $locked) }} sudah ada dan lebih lama dari {{ config('production.lock_days') }} hari, jadi penggantiannya perlu Admin atau Supervisor.</span>
                 @elseif ($isDaily)
                     Siap disimpan: <b>{{ count($groups) }}</b> kombinasi tanggal + shift.
                     @if ($replaceCount) <b>{{ $replaceCount }}</b> di antaranya sudah ada dan akan <b>diganti</b> dengan data dari file ini. @endif

@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
-/** Data Karyawan + akun login (hanya Admin Master). */
+/** Data Karyawan + akun login (Admin Master, Admin & Supervisor). Akun Admin Master hanya bisa diubah Admin Master. */
 class EmployeeController extends Controller
 {
     public function index(Request $request)
@@ -63,9 +63,10 @@ class EmployeeController extends Controller
         return redirect()->route('employees.index')->with('success', $message);
     }
 
-    public function edit(Employee $employee)
+    public function edit(Request $request, Employee $employee)
     {
         $employee->load('user');
+        abort_unless($request->user()->canManage($employee->user), 403, 'Akun Admin Master hanya bisa diubah Admin Master.');
         $logs = ActivityLog::query()
             ->where(fn ($q) => $q->where(fn ($w) => $w->where('subject_type', 'employee')->where('subject_id', $employee->id))
                 ->when($employee->user, fn ($w) => $w->orWhere(fn ($x) => $x->where('subject_type', 'user')->where('subject_id', $employee->user->id))))
@@ -76,12 +77,13 @@ class EmployeeController extends Controller
 
     public function update(Request $request, Employee $employee)
     {
+        abort_unless($request->user()->canManage($employee->user), 403, 'Akun Admin Master hanya bisa diubah Admin Master.');
         $user = $employee->user;
         $data = $this->validated($request, $employee);
         $me = $request->user();
 
-        if ($user && $user->id === $me->id && (($data['account']['role'] ?? 'master') !== 'master' || ! $request->boolean('is_active'))) {
-            return back()->withInput()->with('error', 'Anda tidak bisa menurunkan role atau menonaktifkan akun Anda sendiri.');
+        if ($user && $user->id === $me->id && (($data['account']['role'] ?? $me->role) !== $me->role || ! $request->boolean('is_active'))) {
+            return back()->withInput()->with('error', 'Anda tidak bisa mengubah role atau menonaktifkan akun Anda sendiri.');
         }
 
         DB::transaction(function () use ($employee, $user, $data, $request) {
@@ -115,6 +117,7 @@ class EmployeeController extends Controller
     {
         $user = $employee->user;
         abort_unless($user, 404);
+        abort_unless($request->user()->canManage($employee->user), 403, 'Akun Admin Master hanya bisa diubah Admin Master.');
         if ($user->id === $request->user()->id) {
             return back()->with('error', 'Anda tidak bisa menonaktifkan akun Anda sendiri.');
         }
@@ -126,6 +129,7 @@ class EmployeeController extends Controller
     /** Soft delete: karyawan disembunyikan & akunnya dinonaktifkan, riwayatnya tetap ada. */
     public function destroy(Request $request, Employee $employee)
     {
+        abort_unless($request->user()->canManage($employee->user), 403, 'Akun Admin Master hanya bisa diubah Admin Master.');
         if ($employee->user?->id === $request->user()->id) {
             return back()->with('error', 'Anda tidak bisa menghapus akun Anda sendiri.');
         }
@@ -137,8 +141,9 @@ class EmployeeController extends Controller
         return redirect()->route('employees.index')->with('success', $employee->name.' dihapus (masih bisa dipulihkan dari filter "Dihapus").');
     }
 
-    public function restore(Employee $employee)
+    public function restore(Request $request, Employee $employee)
     {
+        abort_unless($request->user()->canManage($employee->user), 403, 'Akun Admin Master hanya bisa diubah Admin Master.');
         $employee->restore();
 
         return redirect()->route('employees.edit', $employee)->with('success', $employee->name.' dipulihkan. Aktifkan akunnya jika perlu.');
@@ -167,7 +172,7 @@ class EmployeeController extends Controller
                 'Import data' => DB::table('import_batches')->where('user_id', $user->id)->where('status', 'done')->count(),
                 'Aktivitas tercatat' => DB::table('activity_logs')->where('user_id', $user->id)->count(),
             ] : [],
-            'edit_url' => request()->user()->isMaster() ? route('employees.edit', $employee) : null,
+            'edit_url' => request()->user()->canManage($user) ? route('employees.edit', $employee) : null,
         ]);
     }
 
@@ -184,7 +189,7 @@ class EmployeeController extends Controller
             'position' => ['nullable', 'string', 'max:60'],
             'email' => ['nullable', 'email', 'max:150'],
             'username' => [$needsAccount ? 'required' : 'nullable', 'string', 'max:50', 'regex:/^[A-Za-z0-9._-]+$/', Rule::unique('users', 'username')->ignore($userId)],
-            'role' => [$needsAccount ? 'required' : 'nullable', Rule::in(array_keys(User::ROLES))],
+            'role' => [$needsAccount ? 'required' : 'nullable', Rule::in(array_keys($request->user()->assignableRoles()))],
             'password' => [$userId ? 'nullable' : ($needsAccount ? 'required' : 'nullable'), 'string', 'min:8'],
             'area_id' => ['nullable', 'integer', 'exists:areas,id'],
             'is_substitute' => ['nullable', 'boolean'],
@@ -194,6 +199,7 @@ class EmployeeController extends Controller
             'code.unique' => 'Kode sudah dipakai karyawan lain.',
             'id_card.unique' => 'ID card sudah dipakai karyawan lain.',
             'username.unique' => 'Username sudah dipakai.',
+            'role.in' => 'Role itu tidak bisa Anda berikan.',
         ]);
 
         $code = ! empty($v['code']) ? strtoupper(preg_replace('/\s+/', ' ', trim($v['code']))) : null;

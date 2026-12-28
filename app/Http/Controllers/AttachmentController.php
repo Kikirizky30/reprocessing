@@ -9,6 +9,7 @@ use App\Models\PackingVerificationItem;
 use App\Models\ProductionFormItem;
 use App\Models\ProductionFormProblem;
 use App\Models\RepairReport;
+use App\Services\Export\PhotoExport;
 use Illuminate\Http\Request;
 
 /**
@@ -38,7 +39,7 @@ class AttachmentController extends Controller
         return response()->json(['id' => $a->id, 'url' => $a->url()]);
     }
 
-    public function show(Request $request, Attachment $attachment)
+    public function show(Request $request, Attachment $attachment, PhotoExport $export)
     {
         $user = $request->user();
         // Karu: foto miliknya sendiri, atau foto yang sudah tersimpan di form karu (semua karu boleh melihat form karu lain).
@@ -55,6 +56,6 @@ class AttachmentController extends Controller
         $disk = $attachment->storedOn();
         abort_unless($disk, 404);
 
-        return $disk->response($attachment->path, null, ['Cache-Control' => 'private, max-age=604800']);
+        return $disk->response($attachment->path, $export->fileName($attachment), ['Cache-Control' => 'private, max-age=604800']);
     }
 }

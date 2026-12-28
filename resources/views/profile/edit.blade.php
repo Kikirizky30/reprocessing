@@ -30,7 +30,7 @@
             <label class="block"><span class="label">Email (opsional)</span>
                 <input name="email" type="email" value="{{ old('email', $user->email) }}" class="input w-full !h-11"></label>
         </div>
-        <p class="text-[12px]" style="color:var(--muted)">Nama, kode, ID card, jabatan, dan role diatur oleh Admin Master.</p>
+        <p class="text-[12px]" style="color:var(--muted)">Nama, kode, ID card, jabatan, dan role diatur oleh Admin.</p>
         <button class="btn">Simpan profil</button>
     </form>
 

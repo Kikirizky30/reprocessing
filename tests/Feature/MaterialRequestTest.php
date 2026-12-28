@@ -100,7 +100,7 @@ class MaterialRequestTest extends TestCase
         $this->actingAs($this->user('karu'))->post(route('material.store'), $this->payload());
         $call = MaterialRequest::sole();
         $this->get(route('material.index'))->assertDontSee('$store.material.begin(r)', false);
-        foreach (['karu', 'produksi'] as $role) {
+        foreach (['karu', 'viewer'] as $role) {
             $this->actingAs($this->user($role))->postJson(route('material.start', $call))->assertForbidden();
         }
         $this->assertNull($this->openRows()[0]['started_at']);
@@ -126,17 +126,15 @@ class MaterialRequestTest extends TestCase
         $this->assertNull($second->refresh()->started_at);
     }
 
-    public function test_only_karu_can_call_or_cancel_and_supervisor_only_watches(): void
+    public function test_warehouse_and_viewer_cannot_call_or_cancel_but_supervisor_can(): void
     {
         $this->actingAs($this->user('karu'))->post(route('material.store'), $this->payload());
         $call = MaterialRequest::sole();
-        $this->actingAs($this->user('produksi'))->get(route('material.index'))->assertDontSee('$store.material.finish(r)', false);
+        $this->actingAs($this->user('produksi'))->get(route('material.index'))->assertOk()->assertSee('$store.material.finish(r)', false)->assertSee('Panggil warehouse');
+        $this->actingAs($this->user('warehouse'))->get(route('material.index'))->assertOk()->assertDontSee('$store.material.finish(r)', false)->assertDontSee('Panggil warehouse');
         $this->post(route('material.done', $call))->assertForbidden();
-        foreach (['warehouse', 'produksi'] as $role) {
-            $this->actingAs($this->user($role))->get(route('material.index'))->assertOk()->assertDontSee('Panggil warehouse');
-            $this->post(route('material.cancel', $call))->assertForbidden();
-            $this->post(route('material.store'), $this->payload())->assertForbidden();
-        }
+        $this->post(route('material.cancel', $call))->assertForbidden();
+        $this->post(route('material.store'), $this->payload())->assertForbidden();
         $this->actingAs($this->user('viewer'))->get(route('material.index'))->assertForbidden();
         $this->getJson(route('material.data'))->assertForbidden();
         $this->assertSame('open', $call->refresh()->status);

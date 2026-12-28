@@ -170,7 +170,7 @@ class EvaluationFormController extends Controller
     {
         $u = $request->user();
         abort_if($u->role === 'karu' && $form->user_id !== $u->id, 403, 'Anda hanya bisa mengunduh form milik Anda sendiri.');
-        abort_if($form->trashed() && ! $u->isMaster(), 404);
+        abort_if($form->trashed() && ! $u->isAdmin(), 404);
         $form->load(['user.employee', 'checks.machine', 'checks.customer']);
         $checks = $form->checks->filter->usesCsMtm()->each(fn (EvaluationCheck $c) => $c->setRelation('form', $form));
         abort_if($checks->isEmpty(), 404, 'Form ini tidak punya check sheet CS MTM (mesin EXSW).');
@@ -208,7 +208,7 @@ class EvaluationFormController extends Controller
     {
         $u = $request->user();
         abort_if($u->role === 'karu' && $form->user_id !== $u->id, 403, 'Anda hanya bisa melihat form milik Anda sendiri.');
-        abort_if($form->trashed() && ! $u->isMaster(), 404);
+        abort_if($form->trashed() && ! $u->isAdmin(), 404);
         $form->load(['user.employee', 'area', 'creator', 'updater', 'checks.machine', 'checks.customer', 'checks.jigs', 'checks.visual', 'checks.compliances', 'checks.attachments', 'checks.pipePhotos']);
 
         return view('forms.evaluation.show', [
@@ -224,14 +224,14 @@ class EvaluationFormController extends Controller
     {
         $u = $request->user();
         abort_if($u->role === 'karu' && $form->user_id !== $u->id, 403, 'Anda hanya bisa mengunduh form milik Anda sendiri.');
-        abort_if($form->trashed() && ! $u->isMaster(), 404);
+        abort_if($form->trashed() && ! $u->isAdmin(), 404);
 
         return $this->download($export->build($form), $export->filename($form));
     }
 
     public function edit(Request $request, EvaluationForm $form): View
     {
-        abort_unless(KaruFormService::canEdit($request->user(), $form), 403, 'Hanya Karu pembuat form atau Admin Master yang bisa mengubah form ini.');
+        abort_unless(KaruFormService::canEdit($request->user(), $form), 403, 'Hanya Karu pembuat form, Supervisor, atau Admin yang bisa mengubah form ini.');
         $form->load(['checks.customer', 'checks.compliances', 'checks.jigs', 'checks.attachments', 'checks.pipePhotos', 'user']);
         $opt = fn ($id, $other) => $id ?? ($other ? 'other' : '');
         $num = fn ($v) => $v !== null ? (float) $v : null;

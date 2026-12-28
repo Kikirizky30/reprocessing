@@ -2,9 +2,10 @@
 @php
     $isEdit = $employee->exists;
     $roleHelp = [
-        'master' => 'Akses penuh, satu-satunya yang bisa menambah user, menetapkan role, dan mengaktifkan / menonaktifkan user.',
+        'master' => 'Akses penuh, termasuk Unduh Foto dan mengatur akun Admin Master.',
+        'administrator' => 'Semua menu kecuali Unduh Foto. Tidak bisa mengubah akun Admin Master.',
         'karu' => 'Mengisi Form Rekapan (rutin) dan Form Daily Supervisor.',
-        'produksi' => 'Import & export Excel, melihat semua data lewat tabel.',
+        'produksi' => 'Sama dengan Admin: semua menu kecuali Unduh Foto. Tidak bisa mengubah akun Admin Master.',
         'warehouse' => 'Menerima panggilan permintaan bahan baku dari mesin (alarm bersuara) dan melihat dashboard.',
         'viewer' => 'Hanya melihat dashboard / grafik.',
     ];
@@ -63,7 +64,7 @@
                 <div>
                     <span class="label">Role *</span>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        @foreach (\App\Models\User::ROLES as $k => $l)
+                        @foreach (auth()->user()->assignableRoles() as $k => $l)
                             <label class="flex items-start gap-2.5 rounded-xl border p-3 cursor-pointer" :style="role === '{{ $k }}' ? 'border-color:var(--ink-2);background:var(--hover)' : 'border-color:var(--border)'">
                                 <input type="radio" name="role" value="{{ $k }}" x-model="role" class="mt-1">
                                 <span><span class="block text-[13.5px] font-semibold">{{ $l }}</span><span class="block text-[12px]" style="color:var(--muted)">{{ $roleHelp[$k] }}</span></span>

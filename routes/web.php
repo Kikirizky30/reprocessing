@@ -18,6 +18,7 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PackingFormController;
 use App\Http\Controllers\PackingVerificationController;
 use App\Http\Controllers\PerformanceController;
+use App\Http\Controllers\PhotoExportController;
 use App\Http\Controllers\ProductionFormController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PushSubscriptionController;
@@ -211,8 +212,14 @@ Route::middleware(['auth', 'role'])->group(function () {
         Route::get('/forms/verifikasi-packing/{form}', [PackingVerificationController::class, 'show'])->name('forms.packing-verification.show')->withTrashed();
     });
 
-    // Admin Master
+    // Khusus Admin Master: unduh semua foto form (ZIP)
     Route::middleware('role:master')->group(function () {
+        Route::get('/forms/foto', [PhotoExportController::class, 'index'])->name('forms.photos.index');
+        Route::get('/forms/foto/unduh', [PhotoExportController::class, 'download'])->name('forms.photos.download');
+    });
+
+    // Admin Master, Admin & Supervisor
+    Route::middleware('role:administrator')->group(function () {
         Route::get('/employees', [EmployeeController::class, 'index'])->name('employees.index');
         Route::get('/employees/create', [EmployeeController::class, 'create'])->name('employees.create');
         Route::post('/employees', [EmployeeController::class, 'store'])->name('employees.store');

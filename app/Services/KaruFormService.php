@@ -66,7 +66,7 @@ class KaruFormService
 
     public static function canEdit(User $user, Model $form): bool
     {
-        return ! $form->trashed() && ($user->isMaster() || ($user->role === 'karu' && $form->user_id === $user->id));
+        return ! $form->trashed() && ($user->isAdmin() || ($user->role === 'karu' && $form->user_id === $user->id));
     }
 
     /**

@@ -271,8 +271,8 @@ class RepairReportTest extends TestCase
         $this->actingAs($other)->get(route('forms.repair.day', $date))->assertOk()->assertSee('TCB 23 BEA')->assertSee('Kurniawan')->assertDontSee(route('forms.repair.edit', $report));
 
         $this->actingAs($supervisor)->get(route('forms.repair.day', $date))->assertOk()->assertSee('TCB 23 BEA')->assertSee('Kurniawan');
-        $this->actingAs($supervisor)->get(route('forms.repair.show', $report))->assertOk()->assertDontSee(route('forms.repair.edit', $report));
-        $this->actingAs($supervisor)->get(route('forms.repair.edit', $report))->assertForbidden();
+        $this->actingAs($supervisor)->get(route('forms.repair.show', $report))->assertOk()->assertSee(route('forms.repair.edit', $report));
+        $this->actingAs($supervisor)->get(route('forms.repair.edit', $report))->assertOk(); // akses Supervisor = Admin
 
         $this->actingAs($karu)->delete(route('forms.repair.destroy', $report))->assertRedirect(route('forms.repair.day', $date));
         $this->assertSoftDeleted('repair_reports', ['id' => $report->id, 'deleted_by' => $karu->id]);

@@ -28,7 +28,7 @@ class ImportController extends Controller
             'batches' => ImportBatch::with('user')->latest()->paginate(15),
             'month' => $month,
             'counts' => $counts,
-            'resetCounts' => $request->user()->role === 'master' ? app(ProductionDataReset::class)->counts() : null,
+            'resetCounts' => $request->user()->isAdmin() ? app(ProductionDataReset::class)->counts() : null,
         ]);
     }
 

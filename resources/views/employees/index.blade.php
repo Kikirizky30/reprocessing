@@ -8,7 +8,7 @@
             <x-icon name="info" :size="16" /><span><b>{{ $inactiveSubstitutes }} akun karu pengganti</b> masih nonaktif. Tekan <b>Aktifkan</b> saat dia bertugas.</span>
         </a>
     @endif
-    <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+    <div class="grid grid-cols-2 sm:grid-cols-6 gap-3">
         @foreach (\App\Models\User::ROLES as $key => $label)
             <a href="{{ route('employees.index', ['role' => $key]) }}" class="card card-pad !py-3 hover:bg-[var(--hover)]">
                 <div class="text-[12px]" style="color:var(--muted)">{{ $label }}</div>
@@ -39,7 +39,7 @@
 
     <div class="sm:hidden space-y-2.5">
         @forelse ($employees as $e)
-            @php $u = $e->user; @endphp
+            @php $u = $e->user; $manage = auth()->user()->canManage($u); @endphp
             <div class="card card-pad space-y-2.5">
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
@@ -56,7 +56,9 @@
                     </div>
                 @endif
                 <div class="flex gap-2">
-                    @if ($e->trashed())
+                    @if (! $manage)
+                        <span class="text-[12.5px]" style="color:var(--muted)">Hanya bisa diubah Admin Master</span>
+                    @elseif ($e->trashed())
                         <form method="POST" action="{{ route('employees.restore', $e) }}" class="flex-1">@csrf<button class="btn w-full">Pulihkan</button></form>
                     @else
                         @if ($u && $u->id !== auth()->id())
@@ -79,7 +81,7 @@
                 <thead><tr><th>Kode</th><th>Nama</th><th>Jabatan</th><th>Akun</th><th>Role</th><th>Status</th><th>Login terakhir</th><th></th></tr></thead>
                 <tbody>
                 @forelse ($employees as $e)
-                    @php $u = $e->user; @endphp
+                    @php $u = $e->user; $manage = auth()->user()->canManage($u); @endphp
                     <tr>
                         <td class="font-medium">{{ $e->code ?? '–' }}</td>
                         <td><x-user-link :employee="$e->id" :name="$e->name" /></td>
@@ -94,7 +96,9 @@
                         </td>
                         <td style="color:var(--muted)">{{ $u?->last_login_at?->format('d/m/Y H:i') ?? '–' }}</td>
                         <td class="num">
-                            @if ($e->trashed())
+                            @if (! $manage)
+                                <span class="text-[12px]" style="color:var(--muted)">Hanya Admin Master</span>
+                            @elseif ($e->trashed())
                                 <form method="POST" action="{{ route('employees.restore', $e) }}">@csrf<button class="btn !h-8">Pulihkan</button></form>
                             @else
                                 <div class="flex justify-end gap-1.5">

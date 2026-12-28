@@ -13,7 +13,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * Data master › Material (hanya Admin Master): tambah & ubah ukuran (OD, tebal, panjang). Tidak ada hapus.
+ * Data master › Material (Admin Master, Admin & Supervisor): tambah & ubah ukuran (OD, tebal, panjang). Tidak ada hapus.
  * Kode material dikunci setelah dibuat karena import Excel mencocokkan material lewat kode.
  */
 class MasterMaterialController extends Controller

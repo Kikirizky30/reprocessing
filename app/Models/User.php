@@ -18,6 +18,7 @@ class User extends Authenticatable
 
     public const ROLES = [
         'master' => 'Admin Master',
+        'administrator' => 'Admin',
         'karu' => 'Karu (Kepala Regu)',
         'produksi' => 'Supervisor',
         'warehouse' => 'Warehouse',
@@ -92,15 +93,34 @@ class User extends Authenticatable
             ->orderBy('name')->get(['id', 'name', 'area_id']);
     }
 
-    /** Admin Master selalu lolos. */
+    /** Admin Master selalu lolos; Admin & Supervisor lolos kecuali yang khusus Admin Master (hasRole('master')). */
     public function hasRole(string ...$roles): bool
     {
-        return $this->role === 'master' || in_array($this->role, $roles, true);
+        return $this->isMaster() || ($this->isAdmin() && $roles !== ['master']) || in_array($this->role, $roles, true);
     }
 
+    /** Khusus Admin Master: Unduh Foto dan mengatur akun Admin Master. */
     public function isMaster(): bool
     {
         return $this->role === 'master';
+    }
+
+    /** Admin Master, Admin, atau Supervisor: aksesnya sama, kecuali yang khusus Admin Master (isMaster). */
+    public function isAdmin(): bool
+    {
+        return in_array($this->role, ['master', 'administrator', 'produksi'], true);
+    }
+
+    /** Boleh mengubah karyawan / akun ini? Akun Admin Master hanya bisa diubah Admin Master, supaya Admin / Supervisor tidak bisa mengambil alih. */
+    public function canManage(?self $target): bool
+    {
+        return $this->isMaster() || ($this->isAdmin() && ! $target?->isMaster());
+    }
+
+    /** @return array<string, string> role yang boleh diberikan akun ini ke akun lain */
+    public function assignableRoles(): array
+    {
+        return $this->isMaster() ? self::ROLES : array_diff_key(self::ROLES, ['master' => true]);
     }
 
     public function roleLabel(): string

@@ -14,7 +14,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * Data master › Customer (hanya Admin Master): tambah, ubah nama, aktif / nonaktif. Tidak ada hapus.
+ * Data master › Customer (Admin Master, Admin & Supervisor): tambah, ubah nama, aktif / nonaktif. Tidak ada hapus.
  * Nama disimpan dalam bentuk baku (huruf besar, tanpa "PT.") karena import Excel & form mencocokkan customer lewat nama.
  */
 class MasterCustomerController extends Controller

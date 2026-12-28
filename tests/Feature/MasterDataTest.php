@@ -24,7 +24,7 @@ class MasterDataTest extends TestCase
         return User::firstOrCreate(['username' => $role.'1'], ['name' => ucfirst($role), 'password' => 'rahasia123', 'role' => $role, 'is_active' => true]);
     }
 
-    public function test_only_admin_master_can_open_and_change_master_data_and_nothing_can_be_deleted(): void
+    public function test_only_admins_and_supervisor_can_open_and_change_master_data_and_nothing_can_be_deleted(): void
     {
         $machine = Machine::create(['code' => 'CUTP-501', 'type' => 'CUTP']);
         $customer = Customer::create(['name' => 'RINNAI INDONESIA']);
@@ -32,7 +32,7 @@ class MasterDataTest extends TestCase
         $option = FormOption::create(['group' => 'dt', 'label' => 'Briefing', 'sort' => 1]);
         $pages = ['master.machines.index', 'master.materials.index', 'master.customers.index', 'master.operators.index', 'master.downtimes.index', 'master.options.index'];
 
-        foreach (['produksi', 'karu', 'viewer'] as $role) {
+        foreach (['warehouse', 'karu', 'viewer'] as $role) {
             $user = $this->user($role);
             foreach ($pages as $page) {
                 $this->actingAs($user)->get(route($page))->assertForbidden();
@@ -47,7 +47,7 @@ class MasterDataTest extends TestCase
             $this->actingAs($admin)->get(route($page))->assertOk()->assertSee('tidak bisa dihapus');
         }
         $this->actingAs($admin)->get('/')->assertSee(route('master.machines.index'))->assertSee('Data Master');
-        $this->actingAs($this->user('produksi'))->get('/')->assertDontSee(route('master.machines.index'));
+        $this->actingAs($this->user('produksi'))->get('/')->assertSee(route('master.machines.index'));
 
         // tidak ada route hapus untuk data master
         $counts = [Machine::count(), Material::count(), Customer::count(), FormOption::count()];

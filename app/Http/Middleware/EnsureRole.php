@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Pemakaian: ->middleware('role:produksi,karu'). Admin Master selalu boleh.
+ * Pemakaian: ->middleware('role:produksi,karu'). Admin Master selalu boleh; Admin & Supervisor juga, kecuali 'role:master'.
  * Sekaligus: akun nonaktif langsung dikeluarkan, akun dengan password awal diarahkan ke Profil.
  */
 class EnsureRole

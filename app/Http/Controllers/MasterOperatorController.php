@@ -12,7 +12,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * Data master › Operator (hanya Admin Master): tambah, ubah, aktif / nonaktif. Tidak ada hapus.
+ * Data master › Operator (Admin Master, Admin & Supervisor): tambah, ubah, aktif / nonaktif. Tidak ada hapus.
  * Operator aktif muncul sebagai pilihan "Nama operator" di form karu (nama yang belum terdaftar tetap bisa diketik).
  */
 class MasterOperatorController extends Controller

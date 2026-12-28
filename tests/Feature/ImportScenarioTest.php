@@ -252,23 +252,23 @@ class ImportScenarioTest extends TestCase
         $this->assertSame(5, $this->active($this->d1)->count());
     }
 
-    public function test_old_data_is_locked_for_admin_produksi_but_back_date_new_data_is_allowed(): void
+    public function test_old_data_is_locked_for_other_roles_but_back_date_new_data_is_allowed(): void
     {
-        // back date data baru (belum ada) -> boleh oleh Admin Produksi
+        // back date data baru (belum ada) -> boleh oleh Supervisor
         $this->import([$this->row($this->old, 1, 'CUTP-501', '440001', '07:00', '15:00', 1000)]);
         $this->assertSame(1, $this->active($this->old, 1)->count());
 
-        // mengganti data lama -> ditolak untuk Admin Produksi
+        // mengganti data lama -> ditolak selain Admin / Supervisor
         try {
-            $this->import([$this->row($this->old, 1, 'CUTP-501', '440001', '07:00', '15:00', 900)]);
+            $this->import([$this->row($this->old, 1, 'CUTP-501', '440001', '07:00', '15:00', 900)], User::create(['name' => 'Karu', 'username' => 'karu.uji', 'password' => 'rahasia123', 'role' => 'karu']));
             $this->fail('Seharusnya terkunci');
         } catch (RuntimeException $e) {
-            $this->assertStringContainsString('hanya Admin Master', $e->getMessage());
+            $this->assertStringContainsString('hanya Admin atau Supervisor', $e->getMessage());
         }
         $this->assertSame(1000, (int) $this->active($this->old, 1)->value('ok_qty'));
 
-        // Admin Master boleh
-        $this->import([$this->row($this->old, 1, 'CUTP-501', '440001', '07:00', '15:00', 900)], $this->master);
+        // Supervisor boleh
+        $this->import([$this->row($this->old, 1, 'CUTP-501', '440001', '07:00', '15:00', 900)], $this->produksi);
         $this->assertSame(900, (int) $this->active($this->old, 1)->value('ok_qty'));
         $this->assertSame(1, $this->active($this->old, 1)->count());
     }
@@ -303,16 +303,16 @@ class ImportScenarioTest extends TestCase
         $this->assertSame(2, (int) DB::table('production_orders')->where('order_no', '450002')->value('report_count'));
     }
 
-    public function test_old_data_delete_needs_master(): void
+    public function test_old_data_delete_needs_admin_or_supervisor(): void
     {
         $this->import([$this->row($this->old, 2, 'CUTP-501', '440002', '15:00', '23:00', 800)], $this->master);
         try {
-            app(ImportService::class)->deleteGroup($this->old, 2, $this->produksi, 'uji kunci');
+            app(ImportService::class)->deleteGroup($this->old, 2, User::create(['name' => 'Karu', 'username' => 'karu.uji', 'password' => 'rahasia123', 'role' => 'karu']), 'uji kunci');
             $this->fail('Seharusnya terkunci');
         } catch (RuntimeException $e) {
-            $this->assertStringContainsString('Admin Master', $e->getMessage());
+            $this->assertStringContainsString('Admin atau Supervisor', $e->getMessage());
         }
-        $this->assertSame(1, app(ImportService::class)->deleteGroup($this->old, 2, $this->master, 'uji kunci master'));
+        $this->assertSame(1, app(ImportService::class)->deleteGroup($this->old, 2, $this->produksi, 'uji kunci supervisor'));
     }
 
     public function test_invalid_rows_are_excluded_and_unpaired_rows_warned(): void
@@ -435,14 +435,11 @@ class ImportScenarioTest extends TestCase
         $this->assertSame(0, $this->active($this->d1)->count());
     }
 
-    public function test_old_import_rollback_needs_master(): void
+    public function test_supervisor_can_roll_back_an_old_import(): void
     {
         $batch = $this->import([$this->row($this->old, 1, 'CUTP-501', '450070', '07:00', '08:00', 100)]);
 
-        $this->actingAs($this->produksi)->post(route('imports.rollback', $batch), ['reason' => 'salah file'])
-            ->assertSessionHas('error', fn ($m) => str_contains($m, 'hanya bisa dibatalkan Admin Master'));
-        $this->master->update(['must_change_password' => false]); // akun seed wajib ganti password dulu
-        $this->actingAs($this->master)->post(route('imports.rollback', $batch), ['reason' => 'salah file'])->assertSessionHas('success');
+        $this->actingAs($this->produksi)->post(route('imports.rollback', $batch), ['reason' => 'salah file'])->assertSessionHas('success');
         $this->assertSame(0, $this->active($this->old)->count());
     }
 

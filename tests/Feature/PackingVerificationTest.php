@@ -165,9 +165,9 @@ class PackingVerificationTest extends TestCase
         $this->actingAs($other)->get(route('forms.packing-verification.day', $date))->assertOk()->assertSee('ASTEMO')->assertSee('Kurniawan')->assertDontSee(route('forms.packing-verification.edit', $form));
 
         $this->actingAs($supervisor)->get(route('forms.packing-verification.day', $date))->assertOk()->assertSee('ASTEMO')->assertSee('Kurniawan');
-        $this->actingAs($supervisor)->get(route('forms.packing-verification.show', $form))->assertOk()->assertDontSee(route('forms.packing-verification.edit', $form))
+        $this->actingAs($supervisor)->get(route('forms.packing-verification.show', $form))->assertOk()->assertSee(route('forms.packing-verification.edit', $form))
             ->assertSee('Visual susunan')->assertSee('window.pipeSvg(14, 29, 28, 399, 11)', false); // shaft A penuh: 14 row × 29/28
-        $this->actingAs($supervisor)->get(route('forms.packing-verification.edit', $form))->assertForbidden();
+        $this->actingAs($supervisor)->get(route('forms.packing-verification.edit', $form))->assertOk(); // akses Supervisor = Admin
 
         $this->actingAs($karu)->delete(route('forms.packing-verification.destroy', $form))->assertRedirect(route('forms.packing-verification.day', $date));
         $this->assertSoftDeleted('packing_verifications', ['id' => $form->id, 'deleted_by' => $karu->id]);

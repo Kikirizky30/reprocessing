@@ -29,7 +29,7 @@ class SetInitialPasswords extends Command
         }
 
         $rows = [];
-        foreach (User::where('is_active', true)->orderBy('username')->get()->sortBy(fn ($u) => array_search($u->role, ['master', 'produksi', 'warehouse', 'viewer', 'karu'], true)) as $user) {
+        foreach (User::where('is_active', true)->orderBy('username')->get()->sortBy(fn ($u) => array_search($u->role, ['master', 'administrator', 'produksi', 'warehouse', 'viewer', 'karu'], true)) as $user) {
             if ($user->role === 'master') {
                 $email = $this->option('master-email');
                 $password = $this->option('master-password');

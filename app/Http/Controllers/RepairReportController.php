@@ -93,7 +93,7 @@ class RepairReportController extends Controller
 
     public function edit(Request $request, RepairReport $report): View
     {
-        abort_unless(KaruFormService::canEdit($request->user(), $report), 403, 'Hanya Karu pembuat laporan atau Admin Master yang bisa mengubah laporan ini.');
+        abort_unless(KaruFormService::canEdit($request->user(), $report), 403, 'Hanya Karu pembuat laporan, Supervisor, atau Admin yang bisa mengubah laporan ini.');
         $report->load(['items.customer', 'user', 'attachments', 'ncrs']);
         $dec = fn ($v) => $v !== null ? rtrim(rtrim(number_format((float) $v, 2, ',', ''), '0'), ',') : '';
 
@@ -174,7 +174,7 @@ class RepairReportController extends Controller
     /** Bisa dilihat semua karu; laporan terhapus hanya untuk Admin Master. */
     private function authorizeView(Request $request, RepairReport $report): void
     {
-        abort_if($report->trashed() && ! $request->user()->isMaster(), 404);
+        abort_if($report->trashed() && ! $request->user()->isAdmin(), 404);
     }
 
     private function parseDate(string $date): string
