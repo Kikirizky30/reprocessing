@@ -5,12 +5,27 @@
         <x-alert type="warn">Anda masih memakai password awal. Ganti password dulu sebelum memakai menu lain.</x-alert>
     @endif
 
-    <div class="card card-pad flex items-center gap-4">
-        <div class="grid place-items-center w-14 h-14 rounded-full text-[18px] font-semibold" style="background:var(--surface-2)">{{ strtoupper(substr($user->name, 0, 2)) }}</div>
+    <div class="card card-pad flex flex-wrap items-center gap-4" x-data="profilePhoto(@js(route('profile.photo.store')))">
+        <x-avatar :user="$user" :size="80" :font="24" />
         <div class="min-w-0">
             <div class="text-[18px] font-semibold">{{ $user->name }}</div>
             <div class="text-[13px]" style="color:var(--ink-2)">{{ collect([$e?->position, $e?->code])->filter()->join(' · ') ?: '–' }}</div>
             <div class="flex flex-wrap gap-1.5 mt-1.5"><span class="chip chip-muted">{{ $user->roleLabel() }}</span><span class="chip chip-muted">{{ $user->username }}</span></div>
+        </div>
+        <div class="w-full">
+            <div class="flex flex-wrap gap-2">
+                <label class="btn cursor-pointer" :class="busy && 'opacity-60 pointer-events-none'">
+                    <x-icon name="camera" :size="16" /><span x-text="busy ? 'Menyimpan…' : @js($user->photo_path ? 'Ganti foto' : 'Pasang foto')">{{ $user->photo_path ? 'Ganti foto' : 'Pasang foto' }}</span>
+                    <input type="file" accept="image/*" class="sr-only" @change="pick($event)" :disabled="busy">
+                </label>
+                @if ($user->photo_path)
+                    <form method="POST" action="{{ route('profile.photo.destroy') }}" onsubmit="return confirm('Hapus foto profil?')">@csrf @method('DELETE')
+                        <button class="btn"><x-icon name="trash-2" :size="16" />Hapus foto</button>
+                    </form>
+                @endif
+            </div>
+            <p class="text-[12px] mt-1.5" style="color:var(--muted)">Foto dipotong persegi di bagian tengah, dan terlihat oleh semua pengguna yang login.</p>
+            <p class="field-err" role="alert" x-show="error" x-cloak x-text="error"></p>
         </div>
     </div>
 

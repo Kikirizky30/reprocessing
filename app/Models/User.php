@@ -62,6 +62,12 @@ class User extends Authenticatable
         return isset(self::THEMES[$this->theme_color ?? '']) ? $this->theme_color : self::DEFAULT_THEME;
     }
 
+    /** Link foto profil, null bila belum ada. ?v= berganti tiap foto diganti supaya browser tidak menampilkan foto lama. */
+    public function photoUrl(): ?string
+    {
+        return $this->photo_path ? route('profile.photo.show', [$this, 'v' => substr(md5($this->photo_path), 0, 10)]) : null;
+    }
+
     public function employee()
     {
         return $this->belongsTo(Employee::class)->withTrashed();

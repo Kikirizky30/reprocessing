@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
@@ -37,6 +39,48 @@ class ProfileController extends Controller
         $request->user()->forceFill(['theme_color' => $color])->saveQuietly();
 
         return response()->json(['color' => $color]);
+    }
+
+    /** Pasang / ganti foto profil akun sendiri (sudah dipotong persegi & diperkecil di browser). Foto lama dihapus. */
+    public function storePhoto(Request $request): JsonResponse
+    {
+        $request->validate(['photo' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048']], [
+            'photo.required' => 'Pilih foto dulu.',
+            'photo.uploaded' => 'Foto gagal diunggah, coba lagi.',
+            'photo.mimes' => 'Foto harus JPG, PNG, atau WEBP.',
+            'photo.max' => 'Ukuran foto maksimal 2 MB.',
+        ]);
+        $path = Storage::disk('local')->putFile('avatars', $request->file('photo'));
+        abort_unless($path, 503, 'Foto gagal disimpan, coba lagi.');
+        $this->replacePhoto($request->user(), $path);
+
+        return response()->json(['url' => $request->user()->photoUrl()]);
+    }
+
+    public function destroyPhoto(Request $request): RedirectResponse
+    {
+        $this->replacePhoto($request->user(), null);
+
+        return back()->with('success', 'Foto profil dihapus.');
+    }
+
+    /** Foto profil bisa dilihat semua pengguna yang sudah login. */
+    public function showPhoto(User $user)
+    {
+        $disk = Storage::disk('local');
+        abort_unless($user->photo_path && $disk->exists($user->photo_path), 404);
+
+        return $disk->response($user->photo_path, null, ['Cache-Control' => 'private, max-age=604800', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
+    /** Disimpan tanpa event supaya tidak memenuhi Log Aktivitas. */
+    private function replacePhoto(User $user, ?string $path): void
+    {
+        $old = $user->photo_path;
+        $user->forceFill(['photo_path' => $path])->saveQuietly();
+        if ($old) {
+            Storage::disk('local')->delete($old);
+        }
     }
 
     public function password(Request $request)

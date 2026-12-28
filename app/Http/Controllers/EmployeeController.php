@@ -162,6 +162,7 @@ class EmployeeController extends Controller
             'position' => $employee->position,
             'email' => $employee->email,
             'deleted' => $employee->trashed(),
+            'photo' => $user?->photoUrl(),
             'username' => $user?->username,
             'role' => $user?->roleLabel(),
             'active' => (bool) $user?->is_active,

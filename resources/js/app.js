@@ -2082,6 +2082,44 @@ Alpine.data('employeeCard', () => ({
     initials() { return (this.e?.name || '?').split(/\s+/).slice(0, 2).map(s => s[0]).join('').toUpperCase(); },
 }));
 
+/* Foto profil: dipotong persegi di tengah & diperkecil (400 px, JPEG) sebelum diunggah. */
+Alpine.data('profilePhoto', (url) => ({
+    busy: false,
+    error: '',
+    async pick(ev) {
+        const file = ev.target.files[0];
+        ev.target.value = '';
+        if (!file) return;
+        this.busy = true;
+        this.error = '';
+        try {
+            const body = new FormData();
+            body.append('photo', await this.square(file), 'foto.jpg');
+            const res = await fetch(url, { method: 'POST', body, headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf() } });
+            if (res.ok) return location.reload();
+            const j = await res.json().catch(() => ({}));
+            this.error = Object.values(j.errors || {})[0]?.[0] || 'Foto gagal disimpan. Muat ulang halaman, lalu coba lagi.';
+        } catch (e) {
+            this.error = e.message === 'format' ? 'File ini tidak bisa dibaca sebagai foto. Pakai JPG, PNG, atau WEBP.' : 'Foto gagal disimpan. Periksa koneksi, lalu coba lagi.';
+        }
+        this.busy = false;
+    },
+    async square(file, size = 400) {
+        let bmp;
+        try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { throw new Error('format'); }
+        const side = Math.min(bmp.width, bmp.height);
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = Math.min(size, side);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff'; // PNG transparan jadi putih, bukan hitam
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, canvas.width, canvas.height);
+        const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.85));
+        if (!blob) throw new Error('format');
+        return blob;
+    },
+}));
+
 /* ------------------------------------------------------------------ form karu (HP) */
 const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content;
 /* Jam sekarang dalam WIB (Asia/Jakarta), tidak tergantung pengaturan zona waktu HP */

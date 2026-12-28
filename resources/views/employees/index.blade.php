@@ -42,7 +42,8 @@
             @php $u = $e->user; $manage = auth()->user()->canManage($u); @endphp
             <div class="card card-pad space-y-2.5">
                 <div class="flex items-start justify-between gap-3">
-                    <div class="min-w-0">
+                    <x-avatar :user="$u" :name="$e->name" :size="40" :font="13" />
+                    <div class="min-w-0 flex-1">
                         <div class="font-semibold truncate">{{ $e->name }}</div>
                         <div class="text-[13px]" style="color:var(--muted)">{{ $e->code ?? '–' }}{{ $u ? ' · '.$u->username : ' · belum punya akun' }}</div>
                     </div>
@@ -84,7 +85,7 @@
                     @php $u = $e->user; $manage = auth()->user()->canManage($u); @endphp
                     <tr>
                         <td class="font-medium">{{ $e->code ?? '–' }}</td>
-                        <td><x-user-link :employee="$e->id" :name="$e->name" /></td>
+                        <td><span class="flex items-center gap-2.5"><x-avatar :user="$u" :name="$e->name" /><x-user-link :employee="$e->id" :name="$e->name" /></span></td>
                         <td>{{ $e->position ?? '–' }}</td>
                         <td>{{ $u?->username ?? '–' }}</td>
                         <td>@if ($u)<span class="chip chip-muted">{{ $u->roleLabel() }}</span>@if ($u->isSubstitute())<span class="chip chip-warn ml-1">Pengganti</span>@elseif ($u->area)<span class="block text-[11.5px] mt-0.5" style="color:var(--muted)">{{ $u->area->name }}</span>@elseif ($u->role === 'warehouse')<span class="block text-[11.5px] mt-0.5" style="color:var(--muted)">{{ \App\Models\User::BUILDINGS[$u->building ?? ''] ?? 'Semua area' }}</span>@endif @else<span style="color:var(--muted)">Belum punya akun</span>@endif</td>

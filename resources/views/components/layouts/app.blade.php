@@ -66,7 +66,6 @@
         ->map(fn ($g) => [$g[0], $g[1], $g[2], collect($g[3])->filter(fn ($l) => $l[4])->map(fn ($l) => [...$l, request()->routeIs(...explode('|', $l[3]))])->values()->all()])
         ->filter(fn ($g) => $g[3])->values();
     $activeGroup = $groups->first(fn ($g) => collect($g[3])->contains(fn ($l) => $l[5]))[0] ?? null;
-    $initials = collect(explode(' ', $u->name))->filter()->take(2)->map(fn ($w) => mb_substr($w, 0, 1))->join('');
 @endphp
 
 <div class="flex min-h-screen">
@@ -130,7 +129,7 @@
                 </form>
             </div>
             <button @click="open=!open" class="nav-link w-full !h-11" title="{{ $u->name }}">
-                <span class="grid place-items-center w-7 h-7 rounded-full text-[11.5px] font-semibold shrink-0" style="background:var(--active);color:var(--ink)">{{ mb_strtoupper($initials) }}</span>
+                <x-avatar :user="$u" />
                 <span class="sb-label text-left leading-tight min-w-0">
                     <span class="block text-[13px] font-medium truncate" style="color:var(--ink)">{{ $u->name }}</span>
                     <span class="block text-[11.5px] truncate" style="color:var(--muted)">{{ $u->roleLabel() }}{{ $u->employee?->code ? ' · '.$u->employee->code : '' }}</span>
@@ -190,7 +189,8 @@
         <template x-if="e && !loading">
             <div>
                 <div class="card-pad flex items-start gap-3">
-                    <div class="grid place-items-center w-11 h-11 rounded-full text-[14px] font-semibold shrink-0" style="background:var(--active)" x-text="initials()"></div>
+                    <div class="grid place-items-center w-11 h-11 rounded-full text-[14px] font-semibold shrink-0 relative overflow-hidden" style="background:var(--active)"><span x-text="initials()"></span>
+                        <template x-if="e.photo"><img :src="e.photo" alt="" class="absolute inset-0 w-full h-full object-cover" x-on:error="e.photo = null"></template></div>
                     <div class="min-w-0 flex-1">
                         <div class="text-[15.5px] font-semibold leading-tight" x-text="e.name"></div>
                         <div class="text-[13px] mt-0.5" style="color:var(--ink-2)" x-text="[e.position, e.code].filter(Boolean).join(' · ') || '-'"></div>

@@ -55,6 +55,9 @@ Route::middleware(['auth', 'role'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::put('/profile/theme', [ProfileController::class, 'theme'])->name('profile.theme');
+    Route::post('/profile/photo', [ProfileController::class, 'storePhoto'])->name('profile.photo.store');
+    Route::delete('/profile/photo', [ProfileController::class, 'destroyPhoto'])->name('profile.photo.destroy');
+    Route::get('/profile/photo/{user}', [ProfileController::class, 'showPhoto'])->name('profile.photo.show')->withTrashed();
     Route::put('/profile/password', [ProfileController::class, 'password'])->name('profile.password');
     Route::get('/employees/{employee}/card', [EmployeeController::class, 'card'])->name('employees.card')->withTrashed();
 
