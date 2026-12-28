@@ -2644,16 +2644,18 @@ Alpine.data('evaluationForm', (cfg) => ({
             od_mm: '', d1: '', d2: '', d3: '', d4: '', thickness_mm: '', ib_height_mm: '', length_mm: '', p1: '', p2: '', p3: '',
             jig_ids: [], jig_sizes: {}, jig_other_on: false, jig_other: '', visual_option_id: '', visual_other: '',
             compliance_ids: [], compliance_other_on: false, compliance_other: '',
-            actual_cutting: '', problem: '', photos: [], pipe_photos: [], pipe_photo_url: '', check_sheet: this.blankSheet() };
+            actual_cutting: '', problem: '', photos: [], pipe_photos: [], pipe_photo_url: '', check_sheet: this.blankSheet(prev?.check_sheet?.thickness) };
     },
     /*
-     * Check sheet CS MTM (mesin EXSW): hasil ukur 1–5 + judge OK / NG per titik item 1–10 (wajib),
+     * Check sheet CS MTM (mesin EXSW): tebal pipa (menentukan standar) + hasil ukur + judge OK / NG per titik item 1–10 (wajib),
      * judge appearance 11–15 (opsional). Bentuknya sama dengan yang disimpan server.
      */
-    blankSheet() {
-        const cs = this.cfg.csMtm || { rows: [], appearance: [], samples: 1 };
+    blankSheet(thickness = '') {
+        const cs = this.cfg.csMtm || { standards: [], appearance: [], samples: 1 };
         return {
-            dimension: Object.fromEntries(cs.rows.map(r => [r.key, { values: Array(cs.samples).fill(''), judge: '' }])),
+            thickness: thickness || '',
+            // titik dari semua tebal disiapkan, jadi angka tidak hilang saat karu salah pilih tebal lalu menggantinya
+            dimension: Object.fromEntries(cs.standards.flatMap(s => s.rows).map(r => [r.key, { values: Array(cs.samples).fill(''), judge: '' }])),
             appearance: Object.fromEntries(cs.appearance.map(a => [a.no, ''])),
         };
     },
@@ -2666,9 +2668,22 @@ Alpine.data('evaluationForm', (cfg) => ({
             if (!s) return;
             row.values = row.values.map((_, n) => { const v = s.values?.[n]; return v === null || v === undefined ? '' : String(v).replace('.', ','); });
         });
-        (this.cfg.csMtm?.rows || []).forEach(r => this.autoJudge(r, sheet.dimension[r.key]));
+        // data / draf lama belum punya tebal: angkanya diukur dengan standar lama (5,3 mm)
+        const hasOld = Object.values(sheet.dimension).some(r => r.values.some(v => v.trim() !== ''));
+        sheet.thickness = (this.cfg.csMtm?.standards || []).some(s => s.thickness === saved.thickness) ? saved.thickness : (hasOld ? this.cfg.csMtm.legacy : '');
+        this.judgeSheet(sheet);
         Object.keys(sheet.appearance).forEach(no => { const j = saved.appearance?.[no]; sheet.appearance[no] = ['OK', 'NG'].includes(j) ? j : ''; });
         return sheet;
+    },
+    /* Standar sesuai tebal pipa yang dipilih; kosong bila belum memilih. */
+    sheetStd(sheet) { return (this.cfg.csMtm?.standards || []).find(s => s.thickness === sheet?.thickness) || null; },
+    sheetRows(sheet) { return this.sheetStd(sheet)?.rows || []; },
+    judgeSheet(sheet) { this.sheetRows(sheet).forEach(r => this.autoJudge(r, sheet.dimension[r.key])); },
+    /* Ganti tebal → standar & judge dihitung ulang, tanda salah dari standar sebelumnya dihapus. */
+    setThickness(c, i, thickness) {
+        c.check_sheet.thickness = thickness;
+        this.judgeSheet(c.check_sheet);
+        this.errors = Object.fromEntries(Object.entries(this.errors).filter(([k]) => !k.startsWith(`checks.${i}.check_sheet`)));
     },
     /* Mesin EXSW → baris ini memakai check sheet CS MTM, bukan kolom D1–P3. */
     isCs(c) { return (this.cfg.machines || []).find(m => String(m.id) === String(c.machine_id))?.type === (this.cfg.csMtm?.type || 'exs'); },
@@ -2692,7 +2707,7 @@ Alpine.data('evaluationForm', (cfg) => ({
     /* Judge diklik lagi → dikosongkan (appearance opsional). */
     setJudge(row, key, value) { row[key] = row[key] === value ? '' : value; },
     sheetProgress(c) {
-        const rows = Object.values(c.check_sheet?.dimension || {});
+        const rows = this.sheetRows(c.check_sheet).map(r => c.check_sheet.dimension[r.key]);
         const total = rows.reduce((t, r) => t + r.values.length + 1, 0);
         const done = rows.reduce((t, r) => t + r.values.filter(v => String(v).trim() !== '').length + (r.judge ? 1 : 0), 0);
         return { done, total, ng: rows.filter(r => r.judge === 'NG').length + Object.values(c.check_sheet?.appearance || {}).filter(j => j === 'NG').length };
@@ -2771,7 +2786,7 @@ Alpine.data('evaluationForm', (cfg) => ({
         const v = this.optLabel('visual', c.visual_option_id);
         if (v) parts.push('Visual ' + v);
         if (c.photos.length) parts.push(`${c.photos.length} foto`);
-        if (this.isCs(c)) { const p = this.sheetProgress(c); parts.push(p.ng ? `CS MTM ${p.ng} NG` : `CS MTM ${p.done}/${p.total}`); }
+        if (this.isCs(c)) { const p = this.sheetProgress(c), std = this.sheetStd(c.check_sheet); parts.push(std ? `Tebal ${std.label}` : 'Tebal belum dipilih'); if (std) parts.push(p.ng ? `CS MTM ${p.ng} NG` : `CS MTM ${p.done}/${p.total}`); }
         return parts.filter(Boolean).join(' · ');
     },
     /*
@@ -2792,7 +2807,8 @@ Alpine.data('evaluationForm', (cfg) => ({
             if (blank(c.dimension)) put(k('dimension'), 'Size / dimensi wajib diisi.');
             if (this.isCs(c)) {
                 // CS MTM: hasil ukur item 1–10 wajib angka desimal (boleh 0); judge otomatis dari batas toleransi
-                (this.cfg.csMtm?.rows || []).forEach(r => {
+                if (!this.sheetStd(c.check_sheet)) put(k('check_sheet.thickness'), 'Pilih tebal pipa dulu.');
+                this.sheetRows(c.check_sheet).forEach(r => {
                     const row = c.check_sheet.dimension[r.key], label = [r.no, r.item, r.point].filter(Boolean).join(' ');
                     row.values.forEach((v, n) => put(k(`check_sheet.dimension.${r.key}.values.${n}`), this.decimalError(v, row.values.length > 1 ? `${label} no. ${n + 1}` : label, { positive: false })));
                 });
@@ -2841,7 +2857,8 @@ Alpine.data('evaluationForm', (cfg) => ({
                 od_mm: dec(c.od_mm), d1: dec(c.d1), d2: dec(c.d2), d3: dec(c.d3), d4: dec(c.d4), thickness_mm: dec(c.thickness_mm),
                 ib_height_mm: dec(c.ib_height_mm), length_mm: dec(c.length_mm), p1: dec(c.p1), p2: dec(c.p2), p3: dec(c.p3),
                 check_sheet: this.isCs(c) ? {
-                    dimension: Object.fromEntries(Object.entries(c.check_sheet.dimension).map(([key, r]) => [key, { values: r.values.map(dec), judge: r.judge || null }])),
+                    thickness: c.check_sheet.thickness || null,
+                    dimension: Object.fromEntries(this.sheetRows(c.check_sheet).map(({ key }) => { const r = c.check_sheet.dimension[key]; return [key, { values: r.values.map(dec), judge: r.judge || null }]; })),
                     appearance: Object.fromEntries(Object.entries(c.check_sheet.appearance).map(([no, j]) => [no, j || null])),
                 } : null,
                 jig_option_ids: c.jig_ids.map(Number),

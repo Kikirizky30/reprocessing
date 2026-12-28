@@ -40,14 +40,14 @@ class CsMtmCheckSheetTest extends TestCase
     }
 
     /** Check sheet lengkap: semua titik tepat di batas bawah (atau atas) toleransi, kecuali yang di-override. */
-    private function sheet(array $overrides = []): array
+    private function sheet(array $overrides = [], string $thickness = '5.3'): array
     {
         $dimension = [];
-        foreach (CsMtmSheet::rows() as $row) {
+        foreach (CsMtmSheet::rows($thickness) as $row) {
             $dimension[$row['key']] = ['values' => [str_replace('.', ',', (string) ($row['min'] ?? $row['max']))]];
         }
 
-        return array_replace_recursive(['dimension' => $dimension, 'appearance' => ['11' => 'OK', '12' => null]], $overrides);
+        return array_replace_recursive(['thickness' => $thickness, 'dimension' => $dimension, 'appearance' => ['11' => 'OK', '12' => null]], $overrides);
     }
 
     private function check(Machine $machine, array $overrides = []): array
@@ -181,6 +181,83 @@ class CsMtmCheckSheetTest extends TestCase
         $this->actingAs($admin)->get(route('forms.evaluation.cs-export', $form))->assertOk()->assertDownload();
         EvaluationCheck::whereNotNull('check_sheet')->update(['check_sheet' => null]);
         $this->actingAs($admin)->get($url)->assertNotFound();
+    }
+
+    public function test_standard_follows_the_chosen_pipe_thickness(): void
+    {
+        $sheet = $this->sheet();
+        unset($sheet['thickness']);
+        $this->postForm([$this->check($this->exsw, ['check_sheet' => $sheet])])->assertStatus(422)
+            ->assertJsonValidationErrors(['checks.0.check_sheet.thickness' => 'Pilih tebal pipa dulu (5,3 mm atau 6,3 mm).']);
+        $this->postForm([$this->check($this->exsw, ['check_sheet' => ['thickness' => '7'] + $sheet])])->assertStatus(422)
+            ->assertJsonValidationErrors(['checks.0.check_sheet.thickness']);
+
+        // batas atas & bawah tiap item 6,3 mm sesuai lembar 02/CS/MTM/I/2023 yang ditandatangani
+        $limits = collect(CsMtmSheet::rows('6.3'))->mapWithKeys(fn ($r) => [$r['key'] => [$r['min'], $r['max']]])->all();
+        $this->assertSame([
+            '1ac' => [26.0, 27.0], '1bd' => [26.0, 27.0], '2ac' => [31.6, 32.0], '2bd' => [31.6, 32.0], '3ac' => [34.4, null], '3bd' => [34.4, null],
+            '4' => [46.0, 50.0], '5' => [86.0, 87.0], '6' => [293.0, 295.0],
+            '7a' => [6.9, null], '7b' => [6.9, null], '7c' => [6.9, null], '7d' => [6.9, null],
+            '8a' => [5.8, null], '8b' => [5.8, null], '8c' => [5.8, null], '8d' => [5.8, null], '9' => [null, 0.2], '10' => [null, 0.25],
+        ], $limits);
+
+        // angka yang sama (tebal swaging 6 mm): OK di 5,3 mm, NG di 6,3 mm
+        $six = ['dimension' => ['7a' => ['values' => ['6']]]];
+        $this->postForm([
+            $this->check($this->exsw, ['check_sheet' => $this->sheet($six)]),
+            $this->check($this->exsw, ['check_sheet' => $this->sheet($six, '6.3')]),
+        ])->assertOk();
+        [$a, $b] = EvaluationForm::sole()->checks->all();
+        $this->assertSame([], CsMtmSheet::ngPoints($a->check_sheet));
+        $this->assertSame(['7 Tebal Area Swaging a'], CsMtmSheet::ngPoints($b->check_sheet));
+        $this->assertSame('6.3', $b->check_sheet['thickness']);
+        $this->assertArrayNotHasKey('6b', $b->check_sheet['dimension']);
+
+        // data lama tanpa tebal dibaca sebagai 5,3 mm
+        $old = $a->check_sheet;
+        unset($old['thickness']);
+        $a->update(['check_sheet' => $old]);
+        $this->actingAs($this->karu)->get(route('forms.evaluation.show', $a->form))->assertOk()
+            ->assertSee('Tebal 5,3 mm · STEM, STEERING K0JA')->assertSee('Tebal 6,3 mm · STEM, STEERING K81');
+    }
+
+    public function test_export_uses_the_template_sheet_of_each_thickness(): void
+    {
+        $this->postForm([
+            $this->check($this->exsw, ['check_sheet' => $this->sheet(['appearance' => ['15' => 'NG']], '6.3')]),
+            $this->check($this->exsw, ['check_time' => '13:15', 'check_sheet' => $this->sheet()]),
+        ])->assertOk();
+        $admin = User::create(['name' => 'Admin', 'username' => 'adm', 'password' => 'rahasia123', 'role' => 'produksi', 'is_active' => true]);
+        $file = $this->actingAs($admin)->get(route('forms.evaluation.cs-export', EvaluationForm::sole()))->assertOk()->getFile()->getPathname();
+
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open($file));
+        $this->assertStringContainsString('t : 6,3 mm', $zip->getFromName('xl/drawings/drawing1.xml'));
+        $this->assertStringContainsString('t : 5,3 mm', $zip->getFromName('xl/drawings/drawing2.xml'));
+        // semua berkas yang dirujuk lembar benar-benar ada di file
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            if (preg_match('#^xl/(worksheets|drawings)/_rels/#', $zip->getNameIndex($i))) {
+                preg_match_all('#Target="\.\./([^"]+)"#', $zip->getFromIndex($i), $m);
+                foreach ($m[1] as $target) {
+                    $this->assertNotFalse($zip->locateName('xl/'.$target), $target);
+                }
+            }
+        }
+        $zip->close();
+
+        $book = IOFactory::load($file);
+        $ws = $book->getSheet(0);
+        $this->assertSame('A1:Z46', $ws->getPageSetup()->getPrintArea());
+        $this->assertSame('STEM, STEERING K81', (string) $ws->getCell('G5')->getValue());
+        $this->assertEquals(31.8, $ws->getCell('L10')->getValue());
+        $this->assertSame('± 0,20', (string) $ws->getCell('M10')->getValue());
+        $this->assertSame('+ 4', (string) $ws->getCell('M14')->getValue());
+        $this->assertEquals(6.9, $ws->getCell('P20')->getValue());
+        $this->assertEquals(0.25, $ws->getCell('P30')->getValue(), 'item 10');
+        $this->assertSame('NG', (string) $ws->getCell('U37')->getValue(), 'appearance 15');
+        $this->assertStringContainsString('EXSW-501 · jam 10:00', (string) $ws->getCell('J39')->getValue());
+        $this->assertNull($ws->getCell('AB20')->getValue(), 'kolom bantu angka lama tidak ikut');
+        $this->assertSame('STEM, STEERING K0JA', (string) $book->getSheet(1)->getCell('G5')->getValue());
     }
 
     public function test_exsw_row_needs_no_jig_visual_compliance_cutting_or_problem(): void

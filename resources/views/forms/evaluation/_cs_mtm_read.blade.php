@@ -2,8 +2,10 @@
 @php
     $cs = \App\Services\CsMtmSheet::class;
     $sheet = $c->check_sheet ?? [];
+    $thickness = $cs::thicknessOf($sheet);
     $judge = fn (?string $j) => $j ? '<span class="conform '.($j === 'OK' ? 'ok' : 'ng').'">'.e($j).'</span>' : '<span style="color:var(--muted)">–</span>';
 @endphp
+<div class="text-[12.5px] mb-2" style="color:var(--ink-2)">{{ $cs::sheetLabel($sheet) }}</div>
 <div class="sheet-scroll !max-h-none">
     <table class="sheet sheet-read !text-[12.5px]">
         <thead>
@@ -22,7 +24,7 @@
         </thead>
         <tbody>
             <tr><td colspan="{{ 7 + $cs::SAMPLES }}" class="font-semibold" style="background:var(--surface-2)">A. Dimension</td></tr>
-            @foreach ($cs::rows() as $r)
+            @foreach ($cs::rows($thickness) as $r)
                 @php $e = $sheet['dimension'][$r['key']] ?? []; @endphp
                 <tr>
                     @if ($r['first'])
@@ -40,7 +42,7 @@
                 </tr>
             @endforeach
             <tr><td colspan="{{ 7 + $cs::SAMPLES }}" class="font-semibold" style="background:var(--surface-2)">B. Appearance</td></tr>
-            @foreach ($cs::appearance() as $a)
+            @foreach ($cs::appearance($thickness) as $a)
                 <tr>
                     <td class="font-semibold">{{ $a['no'] }}</td>
                     <td>{{ $a['item'] }}</td>

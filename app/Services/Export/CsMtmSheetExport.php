@@ -10,28 +10,30 @@ use RuntimeException;
 use ZipArchive;
 
 /**
- * Export check sheet CS MTM: satu pengecekan mesin EXSW = satu lembar salinan "CONTOH CHECK SHEET (6)"
- * dari resources/templates/cs-mtm.xlsx, diisi hasil ukur (kolom P = "1"; Q–T kosong karena cukup satu ukuran) + judge (U) dan tanggal.
+ * Export check sheet CS MTM: satu pengecekan mesin EXSW = satu lembar salinan template resources/templates/cs-mtm.xlsx
+ * sesuai tebal pipanya (5,3 mm = "CONTOH CHECK SHEET (6)", 6,3 mm = "t6,3 (rev)"), diisi hasil ukur (kolom P = "1"; Q–T kosong karena cukup satu ukuran) + judge (U) dan tanggal.
  *
  * Template diolah langsung di tingkat XML (bukan dibaca ulang PhpSpreadsheet) supaya lembarnya tetap sama persis:
- * gambar skema, kotak "t : 5,3 mm", simbol special characteristic (objek OLE), ukuran kolom & area cetak tidak hilang.
- * Lembar tersembunyi "t6,3 (rev)" tidak ikut.
+ * gambar skema, kotak "t : … mm", simbol special characteristic (objek OLE), ukuran kolom & area cetak tidak hilang.
  */
 class CsMtmSheetExport
 {
     public const TEMPLATE = 'templates/cs-mtm.xlsx';
 
-    /** Lembar template yang dipakai (sheet1.xml = "CONTOH CHECK SHEET (6)"). */
-    private const SOURCE = 'xl/worksheets/sheet1.xml';
+    /**
+     * Lembar template per tebal pipa: source = nomor file di template (sheetN.xml, drawingN.xml, …), print = area cetak,
+     * note = sel catatan, cells = standar yang ditulis ulang karena template 6,3 masih memakai angka lama.
+     */
+    private const LAYOUTS = [
+        '5.3' => ['source' => 1, 'print' => '$B$1:$Z$47', 'note' => 'J41', 'cells' => []],
+        '6.3' => ['source' => 2, 'print' => '$A$1:$Z$46', 'note' => 'J39', 'cells' => ['L10' => 31.8, 'M10' => '± 0,20', 'M14' => '+ 4']],
+    ];
 
     private const SAMPLE_COLS = ['P', 'Q', 'R', 'S', 'T'];
 
     private const JUDGE_COL = 'U';
 
     private const MAX_SHEETS = 200;
-
-    /** Id shape objek OLE (VML) di template; tiap lembar salinan memakai blok id sendiri (1024 × nomor lembar + 1). */
-    private const OLE_SHAPE_ID = 1025;
 
     /**
      * Tulis workbook ke file sementara dan kembalikan path-nya.
@@ -55,30 +57,46 @@ class CsMtmSheetExport
         }
         $src->close();
 
-        $sheetXml = $parts[self::SOURCE];
-        $sheetRels = $parts['xl/worksheets/_rels/sheet1.xml.rels'];
-        $drawing = $parts['xl/drawings/drawing1.xml'];
-        $drawingRels = $parts['xl/drawings/_rels/drawing1.xml.rels'];
-        $vml = $parts['xl/drawings/vmlDrawing1.vml'];
-        $vmlRels = $parts['xl/drawings/_rels/vmlDrawing1.vml.rels'];
-        $ole = $parts['xl/embeddings/oleObject1.bin'];
-        $printer = $parts['xl/printerSettings/printerSettings1.bin'];
+        $thickness = fn (EvaluationCheck $c) => CsMtmSheet::thicknessOf($c->check_sheet);
+        $sources = [];
+        foreach ($checks->map($thickness)->unique() as $t) {
+            $n = self::LAYOUTS[$t]['source'];
+            $sources[$t] = [
+                'n' => $n,
+                'sheet' => $this->cleanSheet($parts["xl/worksheets/sheet$n.xml"], $t),
+                'sheetRels' => $parts["xl/worksheets/_rels/sheet$n.xml.rels"],
+                'drawing' => $parts["xl/drawings/drawing$n.xml"],
+                'drawingRels' => $parts["xl/drawings/_rels/drawing$n.xml.rels"],
+                'vml' => $parts["xl/drawings/vmlDrawing$n.vml"],
+                'vmlRels' => $parts["xl/drawings/_rels/vmlDrawing$n.vml.rels"],
+                'ole' => $parts["xl/embeddings/oleObject$n.bin"],
+                'printer' => $parts["xl/printerSettings/printerSettings$n.bin"],
+            ];
+        }
+        $usedRels = implode('', array_map(fn ($s) => $s['sheetRels'].$s['drawingRels'].$s['vmlRels'], $sources));
 
-        // buang lembar template (beserta gambar / objek lembar kedua) dan calcChain; lembar baru ditulis ulang di bawah
+        // buang lembar template (beserta gambar lembar yang tidak dipakai) dan calcChain; lembar baru ditulis ulang di bawah
         $drop = fn (string $name) => preg_match('#^xl/(worksheets/|drawings/|embeddings/|printerSettings/)|^xl/calcChain\.xml$#', $name)
-            || ($name === 'xl/media/'.basename($name) && ! str_contains($sheetRels.$drawingRels.$vmlRels, '../media/'.basename($name)));
+            || ($name === 'xl/media/'.basename($name) && ! str_contains($usedRels, '../media/'.basename($name)));
         $out = array_filter($parts, fn ($name) => ! $drop($name), ARRAY_FILTER_USE_KEY);
 
         $sheets = [];
         $titles = [];
+        $prints = [];
         foreach ($checks as $i => $check) {
             $k = $i + 1;
             $title = $this->uniqueTitle($this->title($check), $titles);
             $titles[] = $title;
+            $t = $thickness($check);
+            $prints[$k] = self::LAYOUTS[$t]['print'];
+            $src = $sources[$t];
+            $n = $src['n'];
+            // id shape objek OLE (VML): tiap lembar memakai blok id sendiri (1024 × nomor lembar + 1)
+            $oldShapeId = 1024 * $n + 1;
             $shapeId = 1024 * $k + 1;
 
-            $xml = $this->fill($sheetXml, $check);
-            $xml = str_replace('shapeId="'.self::OLE_SHAPE_ID.'"', 'shapeId="'.$shapeId.'"', $xml);
+            $xml = $this->fill($src['sheet'], $check);
+            $xml = str_replace('shapeId="'.$oldShapeId.'"', 'shapeId="'.$shapeId.'"', $xml);
             if ($k > 1) {
                 $xml = str_replace(' tabSelected="1"', '', $xml);
             }
@@ -86,28 +104,28 @@ class CsMtmSheetExport
 
             $out["xl/worksheets/sheet$k.xml"] = $xml;
             $out["xl/worksheets/_rels/sheet$k.xml.rels"] = str_replace(
-                ['../drawings/vmlDrawing1.vml', '../drawings/drawing1.xml', '../printerSettings/printerSettings1.bin', '../embeddings/oleObject1.bin'],
+                ["../drawings/vmlDrawing$n.vml", "../drawings/drawing$n.xml", "../printerSettings/printerSettings$n.bin", "../embeddings/oleObject$n.bin"],
                 ["../drawings/vmlDrawing$k.vml", "../drawings/drawing$k.xml", "../printerSettings/printerSettings$k.bin", "../embeddings/oleObject$k.bin"],
-                $sheetRels,
+                $src['sheetRels'],
             );
             $out["xl/drawings/drawing$k.xml"] = str_replace(
-                ['_x0000_s'.self::OLE_SHAPE_ID, 'id="'.self::OLE_SHAPE_ID.'"'],
+                ['_x0000_s'.$oldShapeId, 'id="'.$oldShapeId.'"'],
                 ['_x0000_s'.$shapeId, 'id="'.$shapeId.'"'],
-                $drawing,
+                $src['drawing'],
             );
-            $out["xl/drawings/_rels/drawing$k.xml.rels"] = $drawingRels;
+            $out["xl/drawings/_rels/drawing$k.xml.rels"] = $src['drawingRels'];
             $out["xl/drawings/vmlDrawing$k.vml"] = str_replace(
-                ['<o:idmap v:ext="edit" data="1"/>', '_x0000_s'.self::OLE_SHAPE_ID],
+                ['<o:idmap v:ext="edit" data="'.$n.'"/>', '_x0000_s'.$oldShapeId],
                 ['<o:idmap v:ext="edit" data="'.$k.'"/>', '_x0000_s'.$shapeId],
-                $vml,
+                $src['vml'],
             );
-            $out["xl/drawings/_rels/vmlDrawing$k.vml.rels"] = $vmlRels;
-            $out["xl/embeddings/oleObject$k.bin"] = $ole;
-            $out["xl/printerSettings/printerSettings$k.bin"] = $printer;
+            $out["xl/drawings/_rels/vmlDrawing$k.vml.rels"] = $src['vmlRels'];
+            $out["xl/embeddings/oleObject$k.bin"] = $src['ole'];
+            $out["xl/printerSettings/printerSettings$k.bin"] = $src['printer'];
             $sheets[$k] = $title;
         }
 
-        $out['xl/workbook.xml'] = $this->workbook($parts['xl/workbook.xml'], $sheets);
+        $out['xl/workbook.xml'] = $this->workbook($parts['xl/workbook.xml'], $sheets, $prints);
         $out['xl/_rels/workbook.xml.rels'] = $this->workbookRels($parts['xl/_rels/workbook.xml.rels'], count($sheets));
         $out['[Content_Types].xml'] = $this->contentTypes($parts['[Content_Types].xml'], count($sheets));
         $out['docProps/app.xml'] = $this->appProps($parts['docProps/app.xml'], $sheets);
@@ -134,13 +152,30 @@ class CsMtmSheetExport
         return sprintf('CS-MTM_%s_%s.xlsx', $date->format('Y-m-d'), trim(preg_replace('/[^A-Za-z0-9]+/', '-', $label), '-') ?: 'export');
     }
 
+    /**
+     * Lembar 6,3 di template punya kolom bantu Min / Max (AB–AC, di luar area cetak) dan warna otomatis dari angka lama itu:
+     * dibuang supaya tidak bertentangan dengan judge aplikasi.
+     */
+    private function cleanSheet(string $xml, string $thickness): string
+    {
+        if ($thickness === '6.3') {
+            $xml = preg_replace('#<conditionalFormatting .*?</conditionalFormatting>#s', '', $xml);
+            $xml = preg_replace('#<c r="A[BC]\d+"[^>]*?(?:/>|>.*?</c>)#s', '', $xml);
+            $xml = str_replace(' topLeftCell="G5"', '', $xml);
+        }
+
+        return $xml;
+    }
+
     /** Isi sel lembar: tanggal, hasil ukur, judge, judge appearance, dan catatan mesin / jam / karu. */
     private function fill(string $xml, EvaluationCheck $check): string
     {
         $sheet = $check->check_sheet ?? [];
         $form = $check->form;
-        $values = ['P4' => 'Date: '.$form?->form_date?->format('d/m/Y')];
-        foreach (CsMtmSheet::rows() as $row) {
+        $thickness = CsMtmSheet::thicknessOf($sheet);
+        $layout = self::LAYOUTS[$thickness];
+        $values = ['P4' => 'Date: '.$form?->form_date?->format('d/m/Y')] + $layout['cells'];
+        foreach (CsMtmSheet::rows($thickness) as $row) {
             $entry = $sheet['dimension'][$row['key']] ?? [];
             foreach (self::SAMPLE_COLS as $n => $col) {
                 $v = $entry['values'][$n] ?? null;
@@ -148,7 +183,7 @@ class CsMtmSheetExport
             }
             $values[self::JUDGE_COL.$row['row']] = $entry['judge'] ?? null;
         }
-        foreach (CsMtmSheet::appearance() as $a) {
+        foreach (CsMtmSheet::appearance($thickness) as $a) {
             $values[self::JUDGE_COL.$a['row']] = $sheet['appearance'][$a['no']] ?? null;
         }
         $note = collect([
@@ -160,7 +195,7 @@ class CsMtmSheetExport
             $check->customer?->name,
             $check->dimension,
         ])->filter()->implode(' · ');
-        $values['J41'] = 'Note: '.$note;
+        $values[$layout['note']] = 'Note: '.$note;
 
         foreach ($values as $ref => $value) {
             $xml = $this->setCell($xml, $ref, $value);
@@ -209,14 +244,17 @@ class CsMtmSheetExport
         return $title;
     }
 
-    /** @param  array<int, string>  $sheets */
-    private function workbook(string $xml, array $sheets): string
+    /**
+     * @param  array<int, string>  $sheets
+     * @param  array<int, string>  $prints
+     */
+    private function workbook(string $xml, array $sheets, array $prints): string
     {
         $list = '';
         $names = '';
         foreach ($sheets as $k => $title) {
             $list .= '<sheet name="'.htmlspecialchars($title, ENT_XML1 | ENT_QUOTES, 'UTF-8').'" sheetId="'.$k.'" r:id="rIdS'.$k.'"/>';
-            $names .= '<definedName name="_xlnm.Print_Area" localSheetId="'.($k - 1).'">\''.htmlspecialchars(str_replace("'", "''", $title), ENT_XML1, 'UTF-8').'\'!$B$1:$Z$47</definedName>';
+            $names .= '<definedName name="_xlnm.Print_Area" localSheetId="'.($k - 1).'">\''.htmlspecialchars(str_replace("'", "''", $title), ENT_XML1, 'UTF-8').'\'!'.$prints[$k].'</definedName>';
         }
         $xml = $this->replaceBlock($xml, 'sheets', $list);
         $xml = $this->replaceBlock($xml, 'definedNames', $names);

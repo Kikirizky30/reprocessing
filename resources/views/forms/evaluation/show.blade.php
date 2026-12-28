@@ -89,7 +89,7 @@
         <div class="card overflow-hidden">
             <div class="card-pad !py-3 border-b" style="border-color:var(--border)">
                 <div class="card-title">Check sheet CS MTM</div>
-                <div class="card-sub">{{ \App\Services\CsMtmSheet::PART_NAME }} · 01/CS/MTM/I/2023 · {{ $csChecks->count() }} pengecekan mesin EXSW</div>
+                <div class="card-sub">{{ $csChecks->count() }} pengecekan mesin EXSW</div>
             </div>
             <div class="divide-y" style="border-color:var(--border)">
                 @foreach ($csChecks as $c)

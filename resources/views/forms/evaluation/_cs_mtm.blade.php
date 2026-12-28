@@ -1,5 +1,6 @@
 {{--
-    Check sheet CS MTM (mesin EXSW) untuk satu pengecekan `c` (indeks `i`), mengikuti kolom J–U kertas 01/CS/MTM/I/2023:
+    Check sheet CS MTM (mesin EXSW) untuk satu pengecekan `c` (indeks `i`), mengikuti kolom J–U kertas CS MTM.
+    Karu memilih tebal pipa dulu (5,3 / 6,3 mm); standar yang tampil & judge mengikuti tebal itu:
     No · Inspection item · Standard (nominal, toleransi) · Instrument · titik · satu hasil ukur · Judge OK / NG.
     Item 1–10 wajib 1 angka desimal; judge otomatis (OK di dalam batas toleransi, NG merah bila melebihi / kurang).
     Appearance 11–15 hanya judge (opsional).
@@ -7,21 +8,33 @@
 <div class="cs-sheet space-y-3 w-full md:w-max md:max-w-full">
     <div class="flex flex-wrap items-center gap-2">
         <span class="text-[13px] font-semibold">Check sheet CS MTM</span>
-        <span class="text-[12px]" style="color:var(--muted)" x-text="cfg.csMtm.part + ' · 01/CS/MTM/I/2023'"></span>
-        <span class="chip chip-muted !text-[11.5px] tabular-nums" x-text="sheetProgress(c).done + '/' + sheetProgress(c).total + ' terisi'"></span>
+        <span class="text-[12px]" style="color:var(--muted)" x-show="sheetStd(c.check_sheet)" x-text="sheetStd(c.check_sheet)?.part + ' · ' + sheetStd(c.check_sheet)?.doc"></span>
+        <span class="chip chip-muted !text-[11.5px] tabular-nums" x-show="sheetStd(c.check_sheet)" x-text="sheetProgress(c).done + '/' + sheetProgress(c).total + ' terisi'"></span>
         <span class="chip chip-crit !text-[11.5px]" x-show="sheetProgress(c).ng" x-cloak x-text="sheetProgress(c).ng + ' NG'"></span>
     </div>
-    <p class="text-[12px]" style="color:var(--ink-2)">Item 1–10: hasil ukur wajib angka desimal (boleh 0, maks. 2 angka di belakang koma, mis. 26,45). Judge terisi otomatis: <b>OK</b> bila di dalam batas toleransi, <b style="color:var(--bad)">NG</b> bila melebihi / kurang. Appearance 11–15 opsional.</p>
+    <div>
+        <div class="text-[13px] font-semibold mb-1.5">Tebal pipa <span style="color:var(--bad)">*</span></div>
+        <div class="seg-lg w-full md:w-[260px]" role="group" aria-label="Tebal pipa"
+             :class="err(`checks.${i}.check_sheet.thickness`) && 'is-invalid border'" :data-error="err(`checks.${i}.check_sheet.thickness`) ? 1 : null">
+            <template x-for="s in cfg.csMtm.standards" :key="s.thickness">
+                <button type="button" :class="c.check_sheet.thickness === s.thickness && 'on'" :aria-pressed="c.check_sheet.thickness === s.thickness"
+                        @click="setThickness(c, i, s.thickness)" x-text="s.label"></button>
+            </template>
+        </div>
+        <span class="field-err" x-text="err(`checks.${i}.check_sheet.thickness`)"></span>
+        <p class="text-[12px] mt-1.5" style="color:var(--muted)" x-show="!sheetStd(c.check_sheet)">Pilih tebal dulu, standar ukurannya akan muncul di sini.</p>
+    </div>
+    <p class="text-[12px]" style="color:var(--ink-2)" x-show="sheetStd(c.check_sheet)">Item 1–10: hasil ukur wajib angka desimal (boleh 0, maks. 2 angka di belakang koma, mis. 26,45). Judge terisi otomatis: <b>OK</b> bila di dalam batas toleransi, <b style="color:var(--bad)">NG</b> bila melebihi / kurang. Appearance 11–15 opsional.</p>
     <span class="field-err" :data-error="sheetErrCount(i) ? 1 : null" x-show="sheetErrCount(i)" x-cloak
           x-text="err(`checks.${i}.check_sheet`) || (sheetErrCount(i) + ' isian check sheet belum lengkap / salah (ditandai merah).')"></span>
 
-    <div class="rounded-lg border overflow-hidden" style="border-color:var(--border)">
+    <div class="rounded-lg border overflow-hidden" style="border-color:var(--border)" x-show="sheetStd(c.check_sheet)">
         <div class="hidden md:grid grid-cols-[230px_110px_104px] gap-2 px-3 py-2 text-[11.5px] font-semibold uppercase tracking-wider" style="background:var(--surface-2);color:var(--muted)">
             <span>A. Dimension · standar · alat</span>
             <span class="text-center">Hasil ukur</span>
             <span class="text-center">Judge</span>
         </div>
-        <template x-for="r in cfg.csMtm.rows" :key="r.key">
+        <template x-for="r in sheetRows(c.check_sheet)" :key="c.check_sheet.thickness + '-' + r.key">
             <div class="grid grid-cols-1 md:grid-cols-[230px_110px_104px] gap-2 px-3 py-2 md:items-center"
                  :class="r.first && 'border-t'" style="border-color:var(--border)">
                 <div class="min-w-0 text-[13px] leading-snug">
