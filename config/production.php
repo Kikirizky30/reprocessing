@@ -108,8 +108,8 @@ return [
     ],
 
     // Tipe DT (kolom downtime_reasons.dt_type): kelompok Set Up = "setup"; kolom Downtime di bawah ini = Planned DT,
-    // sisanya Unplanned DT. Sesuai daftar Kategori Downtime dari produksi (17 Des 2026).
-    'dt_types' => ['setup' => 'Set Up', 'planned' => 'Planned DT', 'unplanned' => 'Unplanned DT'],
+    // sisanya Unplanned DT. Di grafik dashboard Set Up digabung ke Planned DT. Sesuai daftar Kategori Downtime dari produksi (17 Des 2026).
+    'dt_types' => ['planned' => 'Planned DT', 'unplanned' => 'Unplanned DT'],
     'planned_downtimes' => [
         'persiapan', 'g karpet', 'p horizontal', 'p vertical', 'p plan', 'p dalam', 'p luar', 'g gergaji',
         'preventive', 'tunggu kep qc verifikasi lt', '5r',
@@ -210,6 +210,12 @@ return [
         'swaging' => ['Swaging', ['EXSW']],
         'deburring' => ['Deburring', ['DEB']],
         'endbrushing' => ['Endbrushing', ['EBR']],
+    ],
+
+    // Tabel "Matriks sebaran item" di dashboard Production: jenis mesin per tabel (jenis lain masuk tabel "Lainnya" bila ada datanya)
+    'item_matrix' => [
+        'Haven & Laser' => ['CUTP', 'CUTL'],
+        'Circle' => ['CUTC', 'CUTH', 'CUTS'],
     ],
 
     // Filter "Proses" dashboard: nama proses => jenis mesin (kolom machines.type = awalan kode mesin)

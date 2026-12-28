@@ -4,6 +4,7 @@ namespace App\Services;
 
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -85,7 +86,7 @@ class DashboardService
 
     public function data(array $f): array
     {
-        $key = 'dash5:v'.Cache::get('dashboard_version', 1).':'.md5(json_encode($f));
+        $key = 'dash6:v'.Cache::get('dashboard_version', 1).':'.md5(json_encode($f));
 
         return Cache::remember($key, now()->addMinutes(30), fn () => $this->build($f));
     }
@@ -110,6 +111,7 @@ class DashboardService
             'shifts' => $this->byShift($f),
             'areas' => $this->byArea($f),
             'machines' => $this->byMachine($f),
+            'item_matrix' => $this->itemMatrix($f),
             // 'sap' => $this->sapCompare($f), // Yield SAP vs lapangan: di-hold, tidak ditampilkan
             'customers' => $this->topCustomers($f),
             'generated_at' => now()->toDateTimeString(),
@@ -196,6 +198,8 @@ class DashboardService
         return array_merge($this->metrics($r), [
             'machines' => (int) $r->machines,
             'days' => (int) $r->days,
+            // total cutting (Baik + NC + Reject) ÷ jam kerja; null bila belum ada jam kerja
+            'pcs_per_hour' => $r->work > 0 ? round($r->total / ($r->work / 60), 1) : null,
             'downtime_hours' => round((float) ($cat['downtime']->m ?? 0) / 60, 1),
             'downtime_freq' => (int) ($cat['downtime']->n ?? 0),
             'setup_hours' => round((float) ($cat['setup']->m ?? 0) / 60, 1),
@@ -251,13 +255,28 @@ class DashboardService
         ];
     }
 
+    /**
+     * Pareto downtime dipisah Planned DT (termasuk Set Up) dan Unplanned DT: 10 kolom DT dengan jam terbesar per kelompok.
+     * Share & kumulatif dihitung dari total jam kelompoknya sendiri.
+     *
+     * @return array{planned: list<array>, unplanned: list<array>}
+     */
     private function downtimePareto(array $f): array
     {
         $rows = $this->base('daily_downtime_summaries', $f)
             ->join('downtime_reasons as r', 'r.id', '=', 's.downtime_reason_id')
             ->join('downtime_categories as c', 'c.id', '=', 's.downtime_category_id')
-            ->selectRaw('r.name, c.name cat, c.key cat_key, SUM(s.minutes) m, SUM(s.occurrences) n')
-            ->groupBy('r.name', 'c.name', 'c.key')->orderByDesc('m')->get();
+            ->where('s.minutes', '>', 0)
+            ->selectRaw('r.name, r.dt_type, c.name cat, c.key cat_key, SUM(s.minutes) m, SUM(s.occurrences) n')
+            ->groupBy('r.name', 'r.dt_type', 'c.name', 'c.key')->orderByDesc('m')->get();
+        // Set Up dikenali dari tipe maupun kelompok kolomnya
+        [$unplanned, $planned] = $rows->partition(fn ($r) => $r->dt_type === 'unplanned' && $r->cat_key !== 'setup');
+
+        return ['planned' => $this->paretoRows($planned), 'unplanned' => $this->paretoRows($unplanned)];
+    }
+
+    private function paretoRows(Collection $rows): array
+    {
         $total = max(1, $rows->sum('m'));
         $cum = 0;
 
@@ -328,7 +347,7 @@ class DashboardService
      */
     public function downtimeTypeData(array $f): array
     {
-        $key = 'dash-dttype:v'.Cache::get('dashboard_version', 1).':'.md5(json_encode($f));
+        $key = 'dash-dttype2:v'.Cache::get('dashboard_version', 1).':'.md5(json_encode($f));
 
         return Cache::remember($key, now()->addMinutes(30), fn () => ['downtime_type' => $this->downtimeType($f)]);
     }
@@ -381,7 +400,7 @@ class DashboardService
     }
 
     /**
-     * Set Up, Planned DT & Unplanned DT per periode (tipe dari kolom downtime_reasons.dt_type) beserta totalnya,
+     * Planned DT (termasuk Set Up) & Unplanned DT per periode beserta totalnya,
      * dan persennya terhadap jam kerja.
      *
      * @return array{periods: list<string>, series: list<array{key: string, name: string, data: list<float>, hours: float, pct: ?float}>, working_hours: float}
@@ -389,10 +408,13 @@ class DashboardService
     private function downtimeType(array $f): array
     {
         $p = $this->periodExpr($f['period']);
+        // Set Up dihitung sebagai Planned DT, sama dengan pembagian grafik Pareto
+        $type = "CASE WHEN r.dt_type = 'unplanned' AND c.key <> 'setup' THEN 'unplanned' ELSE 'planned' END";
         $rows = $this->base('daily_downtime_summaries', $f)
             ->join('downtime_reasons as r', 'r.id', '=', 's.downtime_reason_id')
-            ->selectRaw("$p AS period, r.dt_type, SUM(s.minutes) m")
-            ->groupByRaw("$p, r.dt_type")->get()
+            ->join('downtime_categories as c', 'c.id', '=', 's.downtime_category_id')
+            ->selectRaw("$p AS period, $type AS dt_type, SUM(s.minutes) m")
+            ->groupByRaw("$p, $type")->get()
             ->map(fn ($r) => (object) ['period' => substr((string) $r->period, 0, 10), 'type' => $r->dt_type, 'm' => (float) $r->m]);
         $periods = $rows->pluck('period')->unique()->sort()->values();
         $working = (float) $this->base('daily_machine_summaries', $f)->sum('s.working_minutes');
@@ -564,6 +586,57 @@ class DashboardService
             ->groupBy('m.id', 'm.code', 'a.name', 'm.building')->orderBy('m.code')->get()
             ->map(fn ($r) => ['id' => $r->id, 'code' => $r->code, 'area' => $r->area, 'building' => $r->building] + $this->metrics($r))
             ->values()->all();
+    }
+
+    /**
+     * Matriks sebaran item: jumlah material berbeda yang dikerjakan tiap mesin per minggu (Senin–Minggu, nomor minggu ISO).
+     * Minggu yang tidak tercakup penuh oleh periode / data ditandai partial. Mesin aktif tanpa data tetap tampil (0).
+     *
+     * @return array{weeks: list<array{label: string, from: string, to: string, partial: bool}>, groups: list<array{name: string, machines: list<array{code: string, counts: list<int>, total: int}>}>}
+     */
+    private function itemMatrix(array $f): array
+    {
+        $range = DB::table('production_reports')->whereNull('deleted_at')->selectRaw('MIN(production_date) a, MAX(production_date) b')->first();
+        $from = max($f['from'], substr((string) $range->a, 0, 10));
+        $to = min($f['to'], substr((string) $range->b, 0, 10));
+        if (! $range->a || $from > $to) {
+            return ['weeks' => [], 'groups' => []];
+        }
+
+        $weeks = [];
+        for ($d = Carbon::parse($from)->startOfWeek(Carbon::MONDAY); $d->toDateString() <= $to; $d->addWeek()) {
+            $end = $d->copy()->addDays(6)->toDateString();
+            $weeks[$d->toDateString()] = ['label' => 'W'.$d->isoWeek(), 'from' => max($from, $d->toDateString()), 'to' => min($to, $end),
+                'partial' => $d->toDateString() < $from || $end > $to];
+        }
+
+        $items = $this->base('production_reports', $f)->whereNotNull('s.material_id')
+            ->select('s.machine_id', 's.production_date', 's.material_id')->distinct()->get()
+            ->groupBy('machine_id')
+            ->map(fn (Collection $g) => $g->groupBy(fn ($r) => Carbon::parse($r->production_date)->startOfWeek(Carbon::MONDAY)->toDateString())
+                ->map(fn (Collection $w) => $w->unique('material_id')->count()));
+
+        $tables = config('production.item_matrix');
+        $types = array_merge(...array_values($tables));
+        $machines = DB::table('machines')
+            ->where(fn ($q) => $q->whereIn('id', $items->keys())->orWhere(fn ($q) => $q->where('is_active', true)->whereIn('type', $types)
+                ->when($f['area_id'], fn ($q) => $q->where('area_id', $f['area_id']))
+                ->when($f['building'], fn ($q) => $q->where('building', $f['building']))
+                ->when($f['machine_ids'], fn ($q) => $q->whereIn('id', $f['machine_ids']))
+                ->when($f['processes'] ?? [], fn ($q, $names) => $q->whereIn('type', self::processTypes($names)))))
+            ->orderBy('code')->get(['id', 'code', 'type'])
+            ->map(function ($m) use ($items, $weeks) {
+                $counts = array_map(fn ($w) => (int) ($items[$m->id][$w] ?? 0), array_keys($weeks));
+
+                return ['type' => $m->type, 'code' => $m->code, 'counts' => $counts, 'total' => array_sum($counts)];
+            })->sortByDesc('total');
+
+        return [
+            'weeks' => array_values($weeks),
+            'groups' => $machines->groupBy(fn ($m) => collect($tables)->search(fn ($t) => in_array($m['type'], $t, true)) ?: 'Lainnya')
+                ->map(fn (Collection $g, $name) => ['name' => $name, 'machines' => $g->map(fn ($m) => ['code' => $m['code'], 'counts' => $m['counts'], 'total' => $m['total']])->values()->all()])
+                ->sortBy(fn ($g) => array_search($g['name'], [...array_keys($tables), 'Lainnya'], true))->values()->all(),
+        ];
     }
 
     private function sapCompare(array $f): array

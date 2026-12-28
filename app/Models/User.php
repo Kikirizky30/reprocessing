@@ -27,6 +27,19 @@ class User extends Authenticatable
     /** Pembagian akun Warehouse, sama dengan isian Gedung di Master Mesin. */
     public const BUILDINGS = ['Gd Eksisting' => 'Area Eksisting', 'Gd Ekspansi' => 'Area Ekspansi'];
 
+    /** Warna tema yang bisa dipilih tiap akun: kunci => [nama, warna titik]. "merah" = tampilan dasar tanpa data-color; warna lain diatur di app.css (html[data-color]). */
+    public const THEMES = [
+        'merah' => ['Merah SPINDO', '#ec1c24'],
+        'oranye' => ['Oranye (bawaan)', '#f28c38'],
+        'hijau' => ['Hijau', '#3fae8a'],
+        'biru' => ['Biru', '#2563eb'],
+        'abu' => ['Abu-abu', '#94a3b8'],
+        'army' => ['Ungu army', '#80679b'],
+    ];
+
+    /** Dipakai akun yang belum memilih warna sendiri. */
+    public const DEFAULT_THEME = 'oranye';
+
     protected $fillable = ['name', 'username', 'email', 'password', 'role', 'area_id', 'building', 'is_substitute', 'employee_id', 'is_active', 'must_change_password', 'last_login_at'];
 
     protected $hidden = ['password', 'remember_token'];
@@ -41,6 +54,11 @@ class User extends Authenticatable
             'must_change_password' => 'boolean',
             'is_substitute' => 'boolean',
         ];
+    }
+
+    public function themeColor(): string
+    {
+        return isset(self::THEMES[$this->theme_color ?? '']) ? $this->theme_color : self::DEFAULT_THEME;
     }
 
     public function employee()

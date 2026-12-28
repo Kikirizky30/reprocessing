@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" data-theme="light">
+<html lang="id" data-theme="dark" @if (auth()->user()->themeColor() !== 'merah') data-color="{{ auth()->user()->themeColor() }}" @endif>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,9 +10,8 @@
     <script>
         (function () {
             try {
-                var t = localStorage.getItem('theme');
-                if (!t) t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-                document.documentElement.setAttribute('data-theme', t);
+                // bawaan gelap; terang hanya bila pernah dipilih sendiri di perangkat ini
+                document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') === 'light' ? 'light' : 'dark');
                 if (localStorage.getItem('sidebar') === 'collapsed') document.documentElement.setAttribute('data-sidebar', 'collapsed');
             } catch (e) {}
         })();
@@ -145,6 +144,7 @@
             <h1 class="text-[15px] font-semibold truncate">{{ $title ?? 'Dashboard' }}</h1>
             <div class="ml-auto flex items-center gap-2">
                 {{ $actions ?? '' }}
+                <x-theme-picker />
                 <button type="button" class="icon-btn" onclick="window.toggleTheme()" title="Ganti mode terang / gelap" aria-label="Ganti mode terang / gelap">
                     <x-icon name="moon" :size="18" class="theme-ico-light" /><x-icon name="sun" :size="18" class="theme-ico-dark" />
                 </button>

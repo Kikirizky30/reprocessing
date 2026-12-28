@@ -18,6 +18,31 @@ window.toggleTheme = () => {
     window.dispatchEvent(new CustomEvent('theme-changed'));
 };
 
+/* Warna tema per akun: langsung diterapkan, lalu disimpan; bila gagal kembali ke warna sebelumnya. */
+const applyThemeColor = (color) => {
+    if (color === 'merah') document.documentElement.removeAttribute('data-color'); else document.documentElement.setAttribute('data-color', color);
+    window.dispatchEvent(new CustomEvent('theme-changed')); // grafik digambar ulang
+};
+document.addEventListener('alpine:init', () => {
+    Alpine.data('themePicker', (url, current) => ({
+        open: false, color: current, names: {}, error: '',
+        async pick(color) {
+            const before = this.color;
+            if (color === before) return;
+            this.color = color; this.error = '';
+            applyThemeColor(color);
+            try {
+                const res = await fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf() }, body: JSON.stringify({ color }) });
+                if (!res.ok) throw new Error();
+            } catch (e) {
+                if (this.color !== color) return; // sudah memilih warna lain
+                this.color = before; applyThemeColor(before);
+                this.error = 'Belum tersimpan. Coba lagi.';
+            }
+        },
+    }));
+});
+
 /* Sidebar ringkas / lebar (disimpan per browser). Grafik digambar ulang setelah lebar berubah. */
 window.toggleSidebar = () => {
     if (window.matchMedia('(max-width: 1023px)').matches) return;
@@ -53,7 +78,7 @@ const DT_TOP_MONTH_COLORS = {
 
 function theme() {
     const d = isDark();
-    return {
+    const t = {
         mode: d ? 'dark' : 'light',
         series: d ? SERIES.dark : SERIES.light,
         ink: d ? '#f0efec' : '#0b0b0b',
@@ -65,6 +90,19 @@ function theme() {
         other: d ? OTHER_GRAY.dark : OTHER_GRAY.light,
         empty: d ? '#232322' : '#f0efec',
     };
+    const color = document.documentElement.getAttribute('data-color');
+    if (color) {
+        // tema berwarna: tulisan, garis bantu & latar grafik ikut warna kartu supaya tetap terbaca
+        const css = getComputedStyle(document.documentElement);
+        const v = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
+        Object.assign(t, { ink: v('--ink', t.ink), ink2: v('--ink-2', t.ink2), muted: v('--muted', t.muted), grid: v('--border', t.grid),
+            axis: v('--border-strong', t.axis), surface: v('--surface', t.surface), empty: v('--surface-2', t.empty) });
+    }
+    // warna status grafik cutting time; di tema oranye kuningnya lebih cerah supaya tidak menyatu dengan latar cokelat / oranye
+    t.status = color === 'oranye'
+        ? (d ? { good: '#34d399', warn: '#ffd84d', bad: '#ff6b6b', avg: '#7db4ff', avgInk: '#10233f' } : { good: '#0f9f6e', warn: '#f2b705', bad: '#d92d20', avg: '#1d5fd1', avgInk: '#ffffff' })
+        : { good: t.series[2], warn: t.series[3], bad: CRITICAL, avg: t.series[0], avgInk: '#ffffff' };
+    return t;
 }
 
 const nf = new Intl.NumberFormat('id-ID');
@@ -116,6 +154,43 @@ function base(t, extra = {}) {
         // judul tooltip (nama kategori) di-escape kecuali grafik memberi formatter sendiri
         tooltip: { theme: t.mode, style: { fontSize: '12px' }, ...(extra.tooltip || {}), x: { formatter: (v) => esc(v), ...(extra.tooltip?.x || {}) } },
     };
+}
+
+/*
+ * Angka untuk grafik gabungan batang + garis. Digambar sendiri karena ApexCharts membuang angka yang dianggap bertabrakan;
+ * di sini semua angka tampil dan yang bertumpuk digeser ke atas.
+ * series: [{ index (nomor seri), values, format, color, ink, below (angka di bawah titik) }]
+ */
+function drawComboLabels(ctx, series) {
+    const root = ctx.el.querySelector('.apexcharts-inner');
+    if (!root) return;
+    root.querySelector('.combo-labels')?.remove();
+    const NS = 'http://www.w3.org/2000/svg', W = (text) => text.length * 5.1 + 7, H = 14;
+    const layer = root.appendChild(document.createElementNS(NS, 'g'));
+    layer.setAttribute('class', 'combo-labels');
+    layer.setAttribute('pointer-events', 'none');
+    const bottom = ctx.w.globals.gridHeight, labels = [], placed = [];
+    series.forEach((sr) => {
+        const nodes = ctx.el.querySelectorAll(`.apexcharts-series[data\\:realIndex="${sr.index}"] .apexcharts-bar-area, .apexcharts-series[data\\:realIndex="${sr.index}"] .apexcharts-marker`);
+        nodes.forEach((node) => {
+            const value = sr.values[Number(node.getAttribute('j') ?? node.getAttribute('rel'))];
+            if (value === null || value === undefined) return;
+            const box = node.getBBox(), text = sr.format(value), isBar = node.classList.contains('apexcharts-bar-area');
+            const y = isBar ? box.y - 9 : box.y + box.height / 2 + (sr.below ? 14 : -14);
+            labels.push({ ...sr, text, w: W(text), x: box.x + box.width / 2, want: Math.min(bottom - H / 2, y) });
+        });
+    });
+    labels.sort((a, b) => b.want - a.want).forEach((l) => {
+        let y = l.want, hit;
+        while ((hit = placed.find(q => Math.abs(l.x - q.x) < (l.w + q.w) / 2 && Math.abs(y - q.y) < H))) y = hit.y - H - 0.5;
+        placed.push({ x: l.x, w: l.w, y });
+        const rect = document.createElementNS(NS, 'rect'), text = document.createElementNS(NS, 'text');
+        Object.entries({ x: l.x - l.w / 2, y: y - H / 2, width: l.w, height: H, rx: 3, fill: l.color }).forEach(([k, v]) => rect.setAttribute(k, v));
+        Object.entries({ x: l.x, y: y + 3.4, 'text-anchor': 'middle', 'font-size': '9.5px', 'font-weight': 700, 'font-family': "'Geist Variable', ui-sans-serif, system-ui, sans-serif", fill: l.ink })
+            .forEach(([k, v]) => text.setAttribute(k, v));
+        text.textContent = l.text;
+        layer.append(rect, text);
+    });
 }
 
 /* Tanggal panjang untuk judul unduhan: "01–30 November 2026", "24 Oktober – 22 November 2026" */
@@ -173,7 +248,7 @@ Alpine.data('dashboard', (cfg) => ({
     d: null,
     loading: false,
     preset: '30d',
-    prodMode: 'stack',
+    mxTab: null, prodMode: 'stack',
     charts: {},
     full: null, // id grafik yang sedang dibuka layar penuh
     // urutan tabel per mesin: prod = Produktivitas (hasil baik terbesar), qual = Kualitas (reject % terbesar)
@@ -311,7 +386,7 @@ Alpine.data('dashboard', (cfg) => ({
         const names = {
             'ch-cutting-machine': 'Grafik Cutting Time', 'ch-production': 'Grafik Hasil Produksi', 'ch-yield': 'Grafik Tren Kualitas',
             'ch-downtime-trend': 'Grafik Tren Set Up & Downtime', 'ch-downtime-cat': 'Grafik Komposisi Set Up & Downtime', 'ch-downtime-type': 'Grafik Planned vs Unplanned DT', 'ch-downtime-top': 'Grafik Total Jam Downtime Tertinggi',
-            'ch-downtime-pareto': 'Grafik Pareto DT Top 10', 'ch-downtime-freq': 'Grafik DT Paling Sering Top 10', 'ch-defect-pareto': 'Grafik Pareto Reject Top 10', 'ch-nc': 'Grafik Penyebab NC',
+            'ch-downtime-pareto-planned': 'Grafik Pareto Planned DT Top 10', 'ch-downtime-pareto-unplanned': 'Grafik Pareto Unplanned DT Top 10', 'ch-downtime-freq': 'Grafik All Downtime Paling Sering Top 10', 'ch-defect-pareto': 'Grafik Pareto Reject Top 10', 'ch-nc': 'Grafik Penyebab NC',
             'ch-shift': 'Grafik Perbandingan Shift', 'ch-area': 'Grafik Perbandingan Area', 'ch-customers': 'Grafik Customer Teratas', 'ch-kpi-trend': 'Grafik Perbandingan KPI Repro',
         };
         const chart = { 'ch-production': 'production', 'ch-yield': 'yield' }[id];
@@ -415,23 +490,23 @@ Alpine.data('dashboard', (cfg) => ({
             return { delta: diff, good, deltaText: `${arrow} ${fmt(Math.abs(diff), 1)}${isPct ? ' poin' : '%'}` };
         };
         // tiap halaman punya kartu KPI sendiri, tidak ada yang tampil di dua halaman
-        const keys = { production: ['ok', 'cut', 'work', 'ach', 'yield', 'nc', 'reject'], downtime: ['dt', 'setup', 'lost'] }[cfg.page || 'production'];
+        const keys = { production: ['ok', 'cut', 'work', 'pph', 'yield', 'nc', 'reject'], downtime: ['dt', 'setup', 'lost'] }[cfg.page || 'production'];
         const lost = (x) => (x.downtime_hours === undefined && x.setup_hours === undefined) ? null : (x.downtime_hours || 0) + (x.setup_hours || 0);
         const all = [
-            { key: 'ok', label: 'Hasil baik', hint: 'pcs', value: short(k.ok), sub: `${fmt(k.ok_kg / 1000, 1)} ton · ${fmt(k.reports)} laporan`, ...delta(k.ok, p.ok),
-                info: '<b>Hasil baik</b> = total pcs OK.<br><b>Ton</b> = total berat OK ÷ 1.000. <b>Laporan</b> = jumlah baris laporan produksi.' },
+            { key: 'ok', label: 'Good Results', hint: 'pcs', value: short(k.ok), sub: `${fmt(k.ok_kg / 1000, 1)} ton · ${fmt(k.reports)} laporan`, ...delta(k.ok, p.ok),
+                info: '<b>Good Results</b> = total pcs OK.<br><b>Ton</b> = total berat OK ÷ 1.000. <b>Laporan</b> = jumlah baris laporan produksi.' },
             { key: 'yield', label: 'Yield', hint: '(Baik+NC) ÷ bahan', value: this.pct(k.yield_sap), sub: 'Sesuai kolom Yield di Excel', ...delta(k.yield_sap, p.yield_sap, true, true),
                 info: '<b>Yield</b> = Σ (panjang hasil × (Baik + NC)) ÷ Σ (panjang bahan × qty bahan) × 100.' },
             { key: 'nc', label: 'NC', hint: '% total', value: this.pct(k.nc_pct), sub: `${short(k.nc)} pcs`, ...delta(k.nc_pct, p.nc_pct, false, true),
                 info: '<b>NC %</b> = pcs NC ÷ total pcs cutting × 100. Makin kecil makin bagus.' },
             { key: 'reject', label: 'Reject', hint: '% total', value: this.pct(k.reject_pct), sub: `${short(k.reject)} pcs`, ...delta(k.reject_pct, p.reject_pct, false, true),
                 info: '<b>Reject %</b> = pcs reject ÷ total pcs cutting × 100. Makin kecil makin bagus.' },
+            { key: 'pph', label: 'Pcs / jam', hint: 'pcs per jam kerja', value: k.pcs_per_hour === null || k.pcs_per_hour === undefined ? '-' : fmt(k.pcs_per_hour, 1), sub: `${short(k.total)} pcs ÷ ${fmt(k.working_hours, 0)} jam kerja`, ...delta(k.pcs_per_hour, p.pcs_per_hour),
+                info: '<b>Pcs / jam</b> = Total cutting ÷ Jam kerja.<br><b>Total cutting</b> = kolom Total Cutting di Excel (Baik + NC + Reject).' },
             { key: 'cut', label: 'Cutting time', hint: '% jam kerja', value: this.pct(k.cutting_pct), sub: `dari ${fmt(k.working_hours, 0)} jam kerja`, ...delta(k.cutting_pct, p.cutting_pct, true, true),
                 info: '<b>Cutting time %</b> = Cutting time ÷ Jam kerja × 100.' },
             { key: 'work', label: 'Jam kerja', hint: 'jam', value: fmt(k.working_hours, 0) + ' j', sub: `${k.machines || 0} mesin · ${k.days || 0} hari`, ...delta(k.working_hours, p.working_hours),
                 info: '<b>Jam kerja</b> = total waktu kerja semua mesin ÷ 60 (jam).<br><b>Mesin / hari</b> = jumlah mesin &amp; tanggal yang punya data.' },
-            { key: 'ach', label: 'Capaian kapasitas', hint: '% kapasitas', value: this.pct(k.achievement), sub: 'Kapasitas cutting ÷ kapasitas', ...delta(k.achievement, p.achievement, true, true),
-                info: '<b>Capaian</b> = kapasitas cutting ÷ kapasitas × 100.' },
             { key: 'dt', label: 'Downtime', hint: 'jam · frekuensi', value: fmt(k.downtime_hours, 0) + ' j', sub: '', ...delta(k.downtime_hours, p.downtime_hours, false),
                 extra: { text: `${fmt(k.downtime_freq)}× kejadian`, ...delta(k.downtime_freq, p.downtime_freq, false) },
                 info: '<b>Downtime</b> = total menit kolom kelompok Downtime di sheet DT ÷ 60 (jam), tanpa Set Up.<br><b>Frekuensi</b> = jumlah kejadian downtime (tiap kolom DT yang terisi per mesin, shift &amp; hari).' },
@@ -499,6 +574,25 @@ Alpine.data('dashboard', (cfg) => ({
         });
     },
 
+    /* Matriks sebaran item: satu kelompok mesin per tab; mesin tanpa data diringkas di bawah tabel */
+    mxGroup() { const g = this.d?.item_matrix?.groups || []; return g.find(x => x.name === this.mxTab) || g[0] || null; },
+    mxRows() {
+        const g = this.mxGroup(), weeks = this.d?.item_matrix?.weeks || [];
+        if (!g) return [];
+        // rata-rata hanya dari minggu penuh supaya minggu yang terpotong tidak menurunkannya
+        const full = weeks.map((w, i) => w.partial ? -1 : i).filter(i => i >= 0), idx = full.length ? full : weeks.map((w, i) => i);
+        const rows = g.machines.filter(m => m.total > 0).map(m => ({ ...m, avg: idx.reduce((t, i) => t + m.counts[i], 0) / idx.length }));
+        const top = Math.max(...rows.map(r => r.avg), 1);
+        return rows.map(r => ({ ...r, width: r.avg / top * 100 })).sort((a, b) => b.avg - a.avg || b.total - a.total);
+    },
+    mxIdle() { return (this.mxGroup()?.machines || []).filter(m => !m.total).map(m => m.code); },
+    /* Kepekatan relatif terhadap angka terbesar di tab yang dibuka */
+    mxStyle(n) {
+        if (!n) return 'color:var(--muted)';
+        const max = Math.max(...this.mxGroup().machines.flatMap(m => m.counts), 1), p = Math.round(8 + n / max * 82);
+        return `background:color-mix(in srgb, var(--mx) ${p}%, transparent);color:${p > 55 ? '#fff' : 'var(--ink)'};font-weight:${p > 55 ? 600 : 500}`;
+    },
+
     // ---------- grafik
     /* Perbesar satu grafik ke layar penuh; tekan lagi / Esc / klik luar untuk kembali. */
     toggleFull(id) {
@@ -533,8 +627,8 @@ Alpine.data('dashboard', (cfg) => ({
         this.renderDowntimeCat();
         this.renderDowntimeType();
         if (this.tt.data) this.renderDowntimeTop();
-        this.renderPareto('ch-downtime-pareto', this.d.downtime_pareto, 'hours', 'jam', 0,
-            (r) => this.openDowntime(r.category_key, { reason: r.name, anchor: 'pareto' }));
+        ['planned', 'unplanned'].forEach(type => this.renderPareto('ch-downtime-pareto-' + type, this.d.downtime_pareto[type], 'hours', 'jam', 0,
+            (r) => this.openDowntime(r.category_key, { reason: r.name, anchor: 'pareto' }), this.dtTypeColor(type)));
         this.renderPareto('ch-downtime-freq', this.freqRows(), 'occurrences', 'kali', 0,
             (r) => this.openDowntime(r.category_key, { reason: r.name, anchor: 'pareto' }));
         this.renderPareto('ch-defect-pareto', this.d.defect_pareto, 'qty', 'pcs', 0);
@@ -938,9 +1032,9 @@ Alpine.data('dashboard', (cfg) => ({
 
     dtTypeColor(key) {
         const t = theme();
-        return { setup: t.series[3], planned: t.series[0], unplanned: CRITICAL }[key] || t.other;
+        return { planned: t.series[0], unplanned: CRITICAL }[key] || t.other;
     },
-    /* share satu tipe terhadap total Set Up + Planned + Unplanned */
+    /* share satu tipe terhadap total Planned (termasuk Set Up) + Unplanned */
     dtTypeShare(s) {
         const total = (this.dtTypeData()?.series || []).reduce((a, x) => a + x.hours, 0);
         return total > 0 ? s.hours / total * 100 : 0;
@@ -989,7 +1083,7 @@ Alpine.data('dashboard', (cfg) => ({
         }));
     },
 
-    renderPareto(id, rows, field, unit, dec, onClick = null) {
+    renderPareto(id, rows, field, unit, dec, onClick = null, color = null) {
         const t = theme(), mobile = isMobile();
         if (!rows.length) return this.empty(id);
         // reject: tampilkan mesin penyumbang (mis. Coaxial Over hanya di mesin swaging)
@@ -997,7 +1091,7 @@ Alpine.data('dashboard', (cfg) => ({
         this.draw(id, base(t, {
             chart: { type: 'bar', height: 340, events: onClick ? { dataPointSelection: (e, ctx, o) => onClick(rows[o.dataPointIndex]) } : {} },
             series: [{ name: { jam: 'Downtime', mnt: 'Menit', kali: 'Kejadian' }[unit] || 'Reject', data: rows.map(r => r[field]) }],
-            colors: [t.series[0]],
+            colors: [color || t.series[0]],
             plotOptions: { bar: { horizontal: true, barHeight: '62%', borderRadius: 4, borderRadiusApplication: 'end', dataLabels: { position: 'top' } } },
             dataLabels: { enabled: true, textAnchor: 'start', offsetX: 8, style: { fontSize: '11px', fontWeight: 500, colors: [t.ink2] },
                 formatter: (v, o) => {
@@ -1084,7 +1178,8 @@ Alpine.data('dashboard', (cfg) => ({
         const rows = (this.d.machines || []).filter(m => m.cutting_pct !== null);
         if (!rows.length) return this.empty('ch-cutting-machine');
         const avg = this.d.kpi?.cutting_pct;
-        const color = (v) => v >= 85 ? t.series[2] : (v >= 75 ? t.series[3] : CRITICAL);
+        const color = (v) => v >= 85 ? t.status.good : (v >= 75 ? t.status.warn : t.status.bad);
+        const dense = rows.length > 25; // banyak mesin: angka tanpa % supaya tidak berdempetan (sumbu kiri sudah %)
         this.draw('ch-cutting-machine', base(t, {
             chart: { type: 'line', height: 340, events: {
                 dataPointSelection: (e, ctx, o) => this.openDowntime('downtime', { machine: { id: rows[o.dataPointIndex].id, code: rows[o.dataPointIndex].code }, anchor: 'machine' }),
@@ -1093,19 +1188,20 @@ Alpine.data('dashboard', (cfg) => ({
                 { name: 'Cutting time', type: 'column', data: rows.map(r => ({ x: r.code, y: r.cutting_pct, fillColor: color(r.cutting_pct) })) },
                 { name: 'Garis tren', type: 'line', data: rows.map(r => ({ x: r.code, y: r.cutting_pct })) },
             ],
-            colors: [t.series[0], t.ink2],
-            stroke: { width: [0, 2.5], curve: 'smooth' },
-            fill: { opacity: [0.92, 1] },
-            markers: { size: [0, 4], strokeWidth: 2, strokeColors: t.surface, colors: [t.ink2], hover: { size: 6 } },
-            plotOptions: { bar: { columnWidth: rows.length > 25 ? '72%' : '55%', borderRadius: 4, borderRadiusApplication: 'end', dataLabels: { position: 'top' } } },
-            dataLabels: { enabled: true, enabledOnSeries: [0], offsetY: -18, formatter: v => fmt(v, 0) + '%',
-                style: { fontSize: '10.5px', fontWeight: 600, colors: [t.ink2] }, background: { enabled: false } },
+            colors: [t.status.avg, t.ink2],
+            stroke: { width: [0, 2], curve: 'smooth' },
+            fill: { opacity: [1, 1] },
+            markers: { size: [0, dense ? 3 : 4], strokeWidth: 2, strokeColors: t.surface, colors: [t.ink2], hover: { size: 6 } },
+            plotOptions: { bar: { columnWidth: dense ? '64%' : '55%', borderRadius: 4, borderRadiusApplication: 'end', dataLabels: { position: 'top' } } },
+            dataLabels: { enabled: true, enabledOnSeries: [0], offsetY: -20, formatter: v => fmt(v, 0) + (dense ? '' : '%'),
+                style: { fontSize: '11.5px', fontWeight: 700, colors: [t.ink] }, background: { enabled: false } },
             xaxis: { type: 'category', axisBorder: { color: t.axis }, axisTicks: { show: false },
                 labels: { rotate: -45, rotateAlways: rows.length > (isMobile() ? 6 : 14), style: { fontSize: isMobile() ? '10px' : '11px' } } },
-            yaxis: { min: 0, max: 110, tickAmount: 5, labels: { formatter: v => fmt(v, 0) + '%' } },
-            annotations: avg === null || avg === undefined ? {} : { yaxis: [{ y: avg, borderColor: t.series[0], strokeDashArray: 5, borderWidth: 1.5,
-                label: { text: 'Rata-rata ' + fmt(avg, 1) + '%', position: 'left', textAnchor: 'start', borderWidth: 0,
-                    style: { background: t.series[0], color: '#fff', fontSize: '11px', padding: { left: 6, right: 6, top: 2, bottom: 2 } } } }] },
+            yaxis: { min: 0, max: 120, tickAmount: 6, labels: { formatter: v => v > 100 ? '' : fmt(v, 0) + '%' } },
+            // label rata-rata ditaruh di ruang kosong atas grafik supaya tidak menutupi angka mesin
+            annotations: avg === null || avg === undefined ? {} : { yaxis: [{ y: avg, borderColor: t.status.avg, strokeDashArray: 5, borderWidth: 2 }, { y: 116, borderColor: 'transparent', borderWidth: 0,
+                label: { text: 'Rata-rata ' + fmt(avg, 1) + '%', position: 'left', textAnchor: 'start', offsetY: 6, borderWidth: 0,
+                    style: { background: t.status.avg, color: t.status.avgInk, fontSize: '11px', padding: { left: 6, right: 6, top: 2, bottom: 2 } } } }] },
             legend: { show: false },
             tooltip: { theme: t.mode, shared: true, intersect: false, custom: ({ dataPointIndex: i }) => {
                 const r = rows[i];
@@ -1209,24 +1305,31 @@ Alpine.data('performance', (cfg) => ({
         const barMax = Math.max(1, ...rows.map(r => Math.max(r.pc || 0, r.kg || 0)));
         const c = grfColors();
         const pctSeries = [['CT%', 'ct_pct', c.ct], ['SU%', 'su_pct', c.su], ['DT%', 'dt_pct', c.dt]];
+        const dense = rows.length > 14; // banyak kelompok: persen tanpa desimal supaya angkanya muat
+        const pct = (v) => fmt(v, dense ? 0 : 1) + '%';
+        // HP: layar terlalu sempit untuk semua angka, dibaca dengan menyentuh grafik
+        const placeLabels = (ctx) => mobile || drawComboLabels(ctx, [
+            { index: 0, values: rows.map(r => r.hours ? r.pc : null), format: short, color: c.pc, ink: '#ffffff' },
+            { index: 2, values: rows.map(r => r.ct_pct), format: pct, color: c.ct, ink: t.mode === 'dark' ? '#10203c' : '#ffffff' },
+            { index: 3, values: rows.map(r => r.su_pct), format: pct, color: c.su, ink: '#04283a', below: true },
+            { index: 4, values: rows.map(r => r.dt_pct), format: pct, color: c.dt, ink: '#ffffff' },
+        ]);
         this.draw(id, title, base(t, {
-            chart: { type: 'line', height: 340 },
+            chart: { type: 'line', height: 420, events: { mounted: placeLabels, updated: placeLabels } },
             series: [
                 { name: 'Total PC', type: 'column', data: rows.map(r => r.hours ? r.pc : null) },
                 { name: 'Total KG', type: 'column', data: rows.map(r => r.hours ? Math.round(r.kg) : null) },
                 ...pctSeries.map(([name, key]) => ({ name, type: 'line', data: rows.map(r => r[key]) })),
             ],
             colors: [c.pc, c.kg, ...pctSeries.map(s => s[2])],
-            plotOptions: { bar: { columnWidth: rows.length > 14 ? '78%' : '62%', borderRadius: 3, borderRadiusApplication: 'end' } },
+            plotOptions: { bar: { columnWidth: dense ? '78%' : '62%', borderRadius: 3, borderRadiusApplication: 'end', dataLabels: { position: 'top' } } },
             stroke: { width: [0, 0, 2.5, 2, 2], curve: 'smooth' },
             markers: { size: [0, 0, 4, 3, 3], strokeWidth: 2, strokeColors: t.surface, hover: { size: 6 } },
-            dataLabels: { enabled: !mobile, enabledOnSeries: [2], offsetY: -8, style: { fontSize: '9.5px', fontWeight: 600 },
-                background: { enabled: true, borderWidth: 0, borderRadius: 3, padding: 3, opacity: 0.9 },
-                formatter: v => v === null || v === undefined ? '' : fmt(v, 1) + '%' },
             xaxis: { categories, axisBorder: { color: t.axis }, axisTicks: { show: false },
                 labels: { rotate: -45, hideOverlappingLabels: false, trim: false, style: { fontSize: '11px' } }, tooltip: { enabled: false } },
             yaxis: [
-                { seriesName: ['Total PC', 'Total KG'], min: 0, max: niceCeil(barMax * 1.1), tickAmount: 4, labels: { formatter: v => short(v) },
+                // batang paling tinggi ±60% grafik, supaya angka Total PC tidak menabrak garis CT%
+                { seriesName: ['Total PC', 'Total KG'], min: 0, max: [1, 1.2, 1.6, 2, 2.4, 3, 4, 5, 6, 8, 10].map(m => m * 10 ** Math.floor(Math.log10(barMax * 1.5))).find(x => x >= barMax * 1.5), tickAmount: 4, labels: { formatter: v => short(v) },
                     title: { text: 'PC / KG', style: { fontSize: '11px', fontWeight: 500, color: t.muted } } },
                 { seriesName: ['CT%', 'SU%', 'DT%'], opposite: true, min: 0, max: 100, tickAmount: 4, labels: { formatter: v => fmt(v, 0) + '%' },
                     title: { text: 'CT / SU / DT %', style: { fontSize: '11px', fontWeight: 500, color: t.muted } } },

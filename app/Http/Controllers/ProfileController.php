@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -26,6 +28,15 @@ class ProfileController extends Controller
         $user->employee?->update(['email' => ($data['email'] ?? null) ?: null, 'gender' => ($data['gender'] ?? null) ?: null]);
 
         return back()->with('success', 'Profil disimpan.');
+    }
+
+    /** Warna tema milik akun ini. Disimpan tanpa event supaya tidak memenuhi Log Aktivitas. */
+    public function theme(Request $request): JsonResponse
+    {
+        $color = $request->validate(['color' => ['required', Rule::in(array_keys(User::THEMES))]])['color'];
+        $request->user()->forceFill(['theme_color' => $color])->saveQuietly();
+
+        return response()->json(['color' => $color]);
     }
 
     public function password(Request $request)

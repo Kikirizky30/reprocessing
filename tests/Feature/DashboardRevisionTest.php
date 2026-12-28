@@ -27,7 +27,7 @@ class DashboardRevisionTest extends TestCase
         $deburing = Machine::create(['code' => 'DEB-502', 'type' => 'DEB']);
         foreach ([[$haven, 100], [$circle, 200], [$cuth, 50], [$deburing, 400]] as [$machine, $ok]) {
             DB::table('daily_machine_summaries')->insert([
-                'production_date' => '2026-11-05', 'shift' => 1, 'machine_id' => $machine->id, 'ok_qty' => $ok, 'working_minutes' => 600, 'cutting_minutes' => 480,
+                'production_date' => '2026-11-05', 'shift' => 1, 'machine_id' => $machine->id, 'ok_qty' => $ok, 'total_cutting_qty' => $ok + 10, 'working_minutes' => 600, 'cutting_minutes' => 480,
             ]);
         }
         $setup = DB::table('downtime_categories')->insertGetId(['key' => 'setup', 'name' => 'Set Up']);
@@ -52,6 +52,9 @@ class DashboardRevisionTest extends TestCase
         $this->assertSame(350, $d['kpi']['ok']);
         $this->assertEquals([1.5, 3, 1.0, 1], [$d['kpi']['downtime_hours'], $d['kpi']['downtime_freq'], $d['kpi']['setup_hours'], $d['kpi']['setup_freq']]);
         $this->assertSame(1, $d['kpi_prev']['downtime_freq']);
+        // pcs / jam = total cutting (110 + 210 + 60) ÷ 30 jam kerja; periode tanpa jam kerja = null, bukan 0
+        $this->assertEquals(12.7, $d['kpi']['pcs_per_hour']);
+        $this->assertNull($d['kpi_prev']['pcs_per_hour']);
 
         // pilihan mesin tetap mengalahkan proses; nilai aneh di proses diabaikan
         $d = $this->actingAs($user)->getJson("/dashboard/data?from=2026-11-05&to=2026-11-05&period=day&processes=Haven,x';--&machine_ids={$haven->id}")->assertOk()->json();
@@ -63,6 +66,46 @@ class DashboardRevisionTest extends TestCase
         $this->assertSame([['Verifikasi LT', 45, 2]], array_map(fn ($r) => [$r['name'], $r['minutes'], $r['occurrences']], $x['reasons']));
         $this->assertSame([['id' => $haven->id, 'code' => 'CUTP-506', 'minutes' => 45, 'occurrences' => 2]],
             array_map(fn ($m) => array_intersect_key($m, array_flip(['id', 'code', 'minutes', 'occurrences'])), $x['machines']));
+    }
+
+    public function test_item_matrix_counts_distinct_materials_per_machine_and_iso_week(): void
+    {
+        $user = $this->admin();
+        $a = Machine::create(['code' => 'CUTP-509', 'type' => 'CUTP']);
+        $b = Machine::create(['code' => 'CUTP-510', 'type' => 'CUTP']);
+        $c = Machine::create(['code' => 'CUTC-518', 'type' => 'CUTC']);
+        $deb = Machine::create(['code' => 'DEB-501', 'type' => 'DEB']);
+        Machine::create(['code' => 'CUTC-504', 'type' => 'CUTC']);                          // tanpa data: tetap tampil
+        Machine::create(['code' => 'CUTC-599', 'type' => 'CUTC', 'is_active' => false]);    // nonaktif tanpa data: tidak tampil
+        $mat = fn (string $code) => DB::table('materials')->insertGetId(['code' => $code]);
+        [$m1, $m2, $m3] = [$mat('A'), $mat('B'), $mat('C')];
+        $row = fn (string $date, Machine $m, ?int $material, string $pro, array $extra = []) => DB::table('production_reports')->insert($extra + [
+            'production_date' => $date, 'shift' => 1, 'machine_id' => $m->id, 'material_id' => $material, 'order_no' => $pro]);
+        $row('2026-11-01', $b, $m1, '1');                                                   // Minggu = W44
+        $row('2026-11-02', $a, $m1, '2');                                                   // Senin = W45
+        $row('2026-11-05', $a, $m1, '3');                                                   // material sama, PRO lain = tetap 1
+        $row('2026-11-08', $a, $m2, '4');
+        $row('2026-11-08', $a, null, '5');                                                  // tanpa material tidak dihitung
+        $row('2026-11-08', $a, $m3, '6', ['deleted_at' => now()]);                          // terhapus tidak dihitung
+        $row('2026-11-10', $a, $m3, '7');
+        $row('2026-11-10', $c, $m1, '8');
+        $row('2026-11-10', $deb, $m1, '9');
+
+        $x = $this->actingAs($user)->getJson('/dashboard/data?from=2026-10-01&to=2026-11-30&period=day')->assertOk()->json('item_matrix');
+
+        $this->assertSame([['W44', '2026-11-01', true], ['W45', '2026-11-02', false], ['W46', '2026-11-09', true]],
+            array_map(fn ($w) => [$w['label'], $w['from'], $w['partial']], $x['weeks']));
+        $this->assertSame([
+            'Haven & Laser' => ['CUTP-509' => [0, 2, 1], 'CUTP-510' => [1, 0, 0]],
+            'Circle' => ['CUTC-518' => [0, 0, 1], 'CUTC-504' => [0, 0, 0]],
+            'Lainnya' => ['DEB-501' => [0, 0, 1]],
+        ], array_combine(array_column($x['groups'], 'name'), array_map(fn ($g) => array_column($g['machines'], 'counts', 'code'), $x['groups'])));
+
+        // filter proses ikut berlaku; tanpa data = kosong
+        $x = $this->actingAs($user)->getJson('/dashboard/data?from=2026-11-02&to=2026-11-08&period=day&processes=Circle')->assertOk()->json('item_matrix');
+        $this->assertSame([['W45'], ['Circle']], [array_column($x['weeks'], 'label'), array_column($x['groups'], 'name')]);
+        $x = $this->actingAs($user)->getJson('/dashboard/data?from=2025-01-01&to=2025-01-31&period=day')->assertOk()->json('item_matrix');
+        $this->assertSame(['weeks' => [], 'groups' => []], $x);
     }
 
     public function test_kpi_dept_comes_from_imported_data_and_kpi_individu_from_the_karus_own_forms(): void

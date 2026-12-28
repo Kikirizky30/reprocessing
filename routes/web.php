@@ -53,6 +53,7 @@ Route::middleware(['auth', 'role'])->group(function () {
     Route::get('/dashboard/kpi', [DashboardController::class, 'kpi'])->middleware('role:produksi')->name('dashboard.kpi');
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::put('/profile/theme', [ProfileController::class, 'theme'])->name('profile.theme');
     Route::put('/profile/password', [ProfileController::class, 'password'])->name('profile.password');
     Route::get('/employees/{employee}/card', [EmployeeController::class, 'card'])->name('employees.card')->withTrashed();
 
