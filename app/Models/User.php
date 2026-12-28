@@ -30,15 +30,15 @@ class User extends Authenticatable
     /** Warna tema yang bisa dipilih tiap akun: kunci => [nama, warna titik]. "merah" = tampilan dasar tanpa data-color; warna lain diatur di app.css (html[data-color]). */
     public const THEMES = [
         'merah' => ['Merah SPINDO', '#ec1c24'],
-        'oranye' => ['Oranye (bawaan)', '#f28c38'],
+        'biru' => ['Biru (bawaan)', '#2563eb'],
         'hijau' => ['Hijau', '#3fae8a'],
-        'biru' => ['Biru', '#2563eb'],
+        'oranye' => ['Oranye', '#f28c38'],
         'abu' => ['Abu-abu', '#94a3b8'],
         'army' => ['Ungu army', '#80679b'],
     ];
 
     /** Dipakai akun yang belum memilih warna sendiri. */
-    public const DEFAULT_THEME = 'oranye';
+    public const DEFAULT_THEME = 'biru';
 
     protected $fillable = ['name', 'username', 'email', 'password', 'role', 'area_id', 'building', 'is_substitute', 'employee_id', 'is_active', 'must_change_password', 'last_login_at'];
 

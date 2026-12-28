@@ -21,11 +21,11 @@ class ThemeColorTest extends TestCase
         $gudang = $this->user('gudang1', 'warehouse');
 
         // belum memilih: oranye
-        $this->actingAs($karu)->get('/profile')->assertOk()->assertSee('data-color="oranye"', false)->assertSee('Warna tema');
+        $this->actingAs($karu)->get('/profile')->assertOk()->assertSee('data-color="biru"', false)->assertSee('Warna tema');
 
         $this->actingAs($karu)->putJson('/profile/theme', ['color' => 'army'])->assertOk()->assertJson(['color' => 'army']);
         $this->actingAs($karu->fresh())->get('/profile')->assertSee('data-color="army"', false);
-        $this->actingAs($gudang)->get('/profile')->assertSee('data-color="oranye"', false);
+        $this->actingAs($gudang)->get('/profile')->assertSee('data-color="biru"', false);
 
         // merah SPINDO tetap bisa dipilih dan tidak kembali ke oranye
         $this->actingAs($karu)->putJson('/profile/theme', ['color' => 'merah'])->assertOk();
@@ -35,8 +35,8 @@ class ThemeColorTest extends TestCase
 
     public function test_default_look_is_dark_orange_including_login_page(): void
     {
-        $this->get('/login')->assertOk()->assertSee('data-theme="dark" data-color="oranye"', false);
-        $this->actingAs($this->user('karu2', 'karu'))->get('/profile')->assertOk()->assertSee('data-theme="dark"', false)->assertSee('data-color="oranye"', false);
+        $this->get('/login')->assertOk()->assertSee('data-theme="dark" data-color="biru"', false);
+        $this->actingAs($this->user('karu2', 'karu'))->get('/profile')->assertOk()->assertSee('data-theme="dark"', false)->assertSee('data-color="biru"', false);
     }
 
     public function test_unknown_color_is_rejected_and_guests_cannot_save(): void
