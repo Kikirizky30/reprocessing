@@ -1,6 +1,6 @@
 <x-layouts.app title="Form Rekapan">
     <x-slot:actions>
-        @if (auth()->user()->hasRole('produksi'))
+        @if (auth()->user()->hasRole('produksi', 'viewer'))
             <a href="{{ route('forms.production.export', request()->only(['from', 'to', 'shift', 'area_id', 'user_id', 'machine_id', 'dt'])) }}" class="btn"><x-icon name="download" :size="16" /><span class="hidden sm:inline">Export Excel</span></a>
         @endif
         @if ($canCreate)

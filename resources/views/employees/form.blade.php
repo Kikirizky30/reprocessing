@@ -7,7 +7,7 @@
         'karu' => 'Mengisi Form Rekapan (rutin) dan Form Daily Supervisor.',
         'produksi' => 'Sama dengan Admin: semua menu kecuali Unduh Foto. Tidak bisa mengubah akun Admin Master.',
         'warehouse' => 'Menerima panggilan permintaan bahan baku dari mesin (alarm bersuara) dan melihat dashboard.',
-        'viewer' => 'Hanya melihat semua menu (termasuk Karyawan & Akun dan Log Aktivitas), kecuali Unduh Foto. Tidak bisa mengisi, mengedit, menghapus, import, atau export.',
+        'viewer' => 'Melihat semua menu (termasuk Karyawan & Akun dan Log Aktivitas) dan export Excel, kecuali Unduh Foto. Tidak bisa mengisi, mengedit, menghapus, atau import.',
     ];
 @endphp
 <div class="max-w-3xl mx-auto space-y-4">

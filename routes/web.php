@@ -70,7 +70,6 @@ Route::middleware(['auth', 'role'])->group(function () {
         Route::post('/imports/{import}/cancel', [ImportController::class, 'cancel'])->name('imports.cancel');
         Route::post('/imports/{import}/rollback', [ImportController::class, 'rollback'])->name('imports.rollback');
 
-        Route::get('/reports/export', [ReportController::class, 'export'])->name('reports.export');
     });
 
     // Quality Issue (claim & QIR customer): dashboard untuk semua role, input / import hanya Supervisor & Admin Master
@@ -115,7 +114,6 @@ Route::middleware(['auth', 'role'])->group(function () {
         Route::get('/schedules/search', [ScheduleController::class, 'search'])->name('schedules.search');
     });
     Route::middleware('role:produksi')->group(function () {
-        Route::get('/schedules/export', [ScheduleController::class, 'export'])->name('schedules.export');
         Route::post('/schedules/import', [ScheduleController::class, 'import'])->name('schedules.import');
         Route::get('/schedules/imports/{scheduleImport}/file', [ScheduleController::class, 'importFile'])->name('schedules.imports.file');
         Route::post('/schedules', [ScheduleController::class, 'store'])->name('schedules.store');
@@ -130,8 +128,8 @@ Route::middleware(['auth', 'role'])->group(function () {
         Route::get('/forms/monitoring/data', [DashboardController::class, 'karuData'])->name('forms.monitoring.data');
     });
 
-    // Export form karu: hanya Supervisor & Admin Master (Karu tidak bisa export)
-    Route::middleware('role:produksi')->group(function () {
+    // Export form karu: Supervisor, Admin & Viewer (Karu tidak bisa export)
+    Route::middleware('role:produksi,viewer')->group(function () {
         Route::get('/forms/produksi/export', [ProductionFormController::class, 'export'])->name('forms.production.export');
         Route::get('/forms/evaluasi/hari/{date}/{area}/export', [EvaluationFormController::class, 'areaExport'])->name('forms.evaluation.area-export');
         Route::get('/forms/evaluasi/{form}/export', [EvaluationFormController::class, 'export'])->name('forms.evaluation.export')->withTrashed();
@@ -145,7 +143,7 @@ Route::middleware(['auth', 'role'])->group(function () {
         Route::get('/forms/verifikasi-packing/{form}/export', [PackingVerificationController::class, 'export'])->name('forms.packing-verification.export')->withTrashed();
     });
 
-    // Form Karu: Karu mengisi; Supervisor melihat; Viewer hanya melihat (tanpa isi / edit / hapus / export)
+    // Form Karu: Karu mengisi; Supervisor melihat; Viewer hanya melihat & export (tanpa isi / edit / hapus)
     Route::middleware('role:karu,produksi,viewer')->group(function () {
         Route::get('/forms/produksi', [ProductionFormController::class, 'index'])->name('forms.production.index');
         Route::get('/forms/produksi/hari/{date}', [ProductionFormController::class, 'day'])->name('forms.production.day');
@@ -248,15 +246,17 @@ Route::middleware(['auth', 'role'])->group(function () {
         Route::post('/imports/reset', [ImportController::class, 'reset'])->name('imports.reset');
     });
 
-    // Halaman baca untuk Admin Master, Admin, Supervisor & Viewer. Viewer hanya melihat (tombol pengubah data dibungkus @admin, lihat juga EnsureRole).
-    // Ditulis paling akhir supaya alamat tetap seperti /imports/template & /reports/export tidak tertangkap {import} / {report}.
+    // Halaman baca untuk Admin Master, Admin, Supervisor & Viewer. Viewer hanya melihat & export (tombol pengubah data dibungkus @admin, lihat juga EnsureRole).
+    // Ditulis paling akhir supaya alamat tetap seperti /imports/template tidak tertangkap {import}; /reports/export harus di atas {report}.
     Route::middleware('role:produksi,viewer')->group(function () {
         Route::get('/imports', [ImportController::class, 'index'])->name('imports.index');
         Route::get('/imports/{import}', [ImportController::class, 'show'])->name('imports.show');
         Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
+        Route::get('/reports/export', [ReportController::class, 'export'])->name('reports.export');
         Route::get('/reports/{report}', [ReportController::class, 'show'])->name('reports.show');
         Route::get('/orders/{orderNo}', [OrderController::class, 'show'])->name('orders.show');
         Route::get('/customers/{customer}', [CustomerController::class, 'show'])->name('customers.show');
+        Route::get('/schedules/export', [ScheduleController::class, 'export'])->name('schedules.export');
         Route::get('/schedules/imports', [ScheduleController::class, 'imports'])->name('schedules.imports');
         Route::get('/employees', [EmployeeController::class, 'index'])->name('employees.index');
         Route::get('/activity', [ActivityLogController::class, 'index'])->name('activity.index');

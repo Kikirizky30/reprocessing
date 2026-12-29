@@ -26,7 +26,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
-/** Viewer: semua menu hanya dilihat (kecuali Unduh Foto), tanpa isi / edit / hapus / import / export. */
+/** Viewer: semua menu hanya dilihat (kecuali Unduh Foto), dan di-export, tanpa isi / edit / hapus / import. */
 class ViewerReadOnlyTest extends TestCase
 {
     use RefreshDatabase;
@@ -93,7 +93,7 @@ class ViewerReadOnlyTest extends TestCase
         ];
         foreach ($pages as $url) {
             $html = $this->get($url)->assertOk()->getContent();
-            foreach (['/edit"', '/create', '/export', '/imports/template', 'value="DELETE"', 'btn-danger', '/hapus"', 'openEdit(', 'openStatus(', "dispatch('master-add')"] as $forbidden) {
+            foreach (['/edit"', '/create', '/imports/template', 'value="DELETE"', 'btn-danger', '/hapus"', 'openEdit(', 'openStatus(', "dispatch('master-add')"] as $forbidden) {
                 $this->assertStringNotContainsString($forbidden, $html, "$url memuat $forbidden");
             }
             // satu-satunya formulir pengirim data: tombol keluar
@@ -107,7 +107,7 @@ class ViewerReadOnlyTest extends TestCase
         $this->get(route('forms.production.area', [$date, $area->id]))->assertSee(route('forms.production.show', $ids['production']));
     }
 
-    public function test_viewer_cannot_change_or_export_anything_even_by_direct_address(): void
+    public function test_viewer_can_export_but_cannot_change_anything_even_by_direct_address(): void
     {
         $karu = $this->user('karu');
         [$date, $area, $ids] = $this->forms($karu);
@@ -124,9 +124,19 @@ class ViewerReadOnlyTest extends TestCase
             $this->post(route("forms.$kind.destroy-many"), ['ids' => [$ids[$kind]]])->assertForbidden();
         }
         $this->post(route('attachments.store'))->assertForbidden();
-        foreach ([route('forms.production.export'), route('forms.evaluation.export', $ids['evaluation']), route('forms.evaluation.area-export', [$date, $area->id]),
-            route('forms.packing.export', $ids['packing']), route('forms.repair.export', $ids['repair']), route('forms.packing-verification.export', $ids['packing-verification']),
-            route('schedules.export'), route('reports.export'), route('imports.template'), route('employees.create'), route('quality.create'), route('quality.quick'),
+        $exports = [route('forms.production.export', ['from' => $date, 'to' => $date]), route('forms.evaluation.export', $ids['evaluation']), route('forms.packing.export', $ids['packing']),
+            route('forms.repair.export', $ids['repair']), route('forms.repair.day-export', $date), route('forms.packing-verification.export', $ids['packing-verification']),
+            route('forms.packing-verification.day-export', $date), route('schedules.export'), route('reports.export', ['from' => $date, 'to' => $date])];
+        foreach ($exports as $url) {
+            $response = $this->get($url);
+            $this->assertSame(200, $response->getStatusCode(), $url);
+            $this->assertStringContainsString('attachment', (string) $response->headers->get('Content-Disposition'), $url);
+        }
+        $this->get(route('forms.production.index'))->assertSee('Export');
+        $this->get(route('forms.repair.show', $ids['repair']))->assertSee('Export QCC/QM/29');
+        $this->get(route('reports.index'))->assertSee(route('reports.export'));
+        $this->get(route('schedules.index'))->assertSee(route('schedules.export'));
+        foreach ([route('imports.template'), route('employees.create'), route('quality.create'), route('quality.quick'),
             route('forms.photos.index'), route('forms.photos.download')] as $url) {
             $this->get($url)->assertForbidden();
         }

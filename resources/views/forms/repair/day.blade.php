@@ -18,7 +18,7 @@
             <div class="relative flex flex-wrap gap-2">
                 <a href="{{ route('forms.production.day', $date->toDateString()) }}" class="btn"><x-icon name="arrow-left" :size="16" />Pilih area</a>
                 @include('forms._karu_filter')
-                @if ($reports->isNotEmpty() && auth()->user()->hasRole('produksi'))
+                @if ($reports->isNotEmpty() && auth()->user()->hasRole('produksi', 'viewer'))
                     <a href="{{ route('forms.repair.day-export', $date->toDateString()) }}" class="btn"><x-icon name="download" :size="16" />Export Excel</a>
                 @endif
                 @if ($canCreate)

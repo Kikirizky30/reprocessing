@@ -10,10 +10,10 @@
             <div class="text-[13px] mt-0.5" style="color:var(--ink-2)">{{ $areaLabel ?? ($form->area?->name ?? 'Semua area') }}{{ $form->operator_name ? ' · Operator: '.$form->operator_name : '' }}{{ $form->batch ? ' · Batch: '.$form->batch : '' }}</div>
         </div>
         <div class="flex flex-wrap gap-2" x-data>
-            @if (isset($exportRoute) && auth()->user()->hasRole('produksi'))
+            @if (isset($exportRoute) && auth()->user()->hasRole('produksi', 'viewer'))
                 <a href="{{ route($exportRoute, $form) }}" class="btn"><x-icon name="download" :size="16" />{{ $exportLabel ?? 'Export Excel' }}</a>
             @endif
-            @foreach (auth()->user()->hasRole('produksi') ? ($extraExports ?? []) : [] as [$extraUrl, $extraLabel])
+            @foreach (auth()->user()->hasRole('produksi', 'viewer') ? ($extraExports ?? []) : [] as [$extraUrl, $extraLabel])
                 <a href="{{ $extraUrl }}" class="btn"><x-icon name="download" :size="16" />{{ $extraLabel }}</a>
             @endforeach
             @if ($canEdit)

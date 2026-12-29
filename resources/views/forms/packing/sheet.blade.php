@@ -14,7 +14,7 @@
             @include('forms.evaluation._time_boxes')
             <div class="flex flex-wrap gap-2 xl:ml-auto">
                 <a href="{{ route('forms.evaluation.day', $date->toDateString()) }}" class="btn"><x-icon name="arrow-left" :size="16" />Kembali</a>
-                @if ($checks->isNotEmpty() && $user->hasRole('produksi'))
+                @if ($checks->isNotEmpty() && $user->hasRole('produksi', 'viewer'))
                     <a href="{{ route('forms.packing.sheet-export', array_filter([$kind, $date->toDateString(), $area])) }}" class="btn"><x-icon name="download" :size="16" />Export Excel</a>
                 @endif
                 @if ($canCreate)

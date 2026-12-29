@@ -117,10 +117,11 @@
         </div>
         <div class="flex-1 min-w-[180px]"><label class="label">Cari</label><input name="q" value="{{ request('q') }}" placeholder="No. PRO, customer, kode material, spec, mesin" class="input w-full"></div>
         <button class="btn btn-primary">Terapkan</button>
-        @if ($canEdit)
+        @if ($canEdit || auth()->user()->role === 'viewer')
             {{-- export mengikuti filter yang sedang dipakai: schedule + actual isian karu (sheet DATA seperti template) --}}
             <a href="{{ route('schedules.export', request()->except('page')) }}" class="btn" title="Export schedule + actual input karu sesuai filter"><x-icon name="download" :size="16" />Export Excel</a>
-        @elseif (auth()->user()->role === 'viewer')
+        @endif
+        @if (auth()->user()->role === 'viewer')
             <a href="{{ route('schedules.imports') }}" class="btn"><x-icon name="history" :size="16" />Riwayat import</a>
         @endif
     </form>

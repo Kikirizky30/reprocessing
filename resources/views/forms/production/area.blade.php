@@ -30,7 +30,7 @@
                     </label>
                 @endif
                 <a href="{{ route('forms.production.day', [$date->toDateString()] + $carry) }}" class="btn"><x-icon name="arrow-left" :size="16" />Pilih area</a>
-                @if ($forms->isNotEmpty() && auth()->user()->hasRole('produksi'))
+                @if ($forms->isNotEmpty() && auth()->user()->hasRole('produksi', 'viewer'))
                     <a href="{{ route('forms.production.export', ['from' => $date->toDateString(), 'to' => $date->toDateString(), 'area_id' => $areaKey] + $carry) }}" class="btn"><x-icon name="download" :size="16" />Export Excel</a>
                 @endif
                 @if ($canCreate && $area)
