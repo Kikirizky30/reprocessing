@@ -24,9 +24,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
-/** Viewer: semua menu hanya dilihat (kecuali Unduh Foto), dan di-export, tanpa isi / edit / hapus / import. */
+/** Viewer & Warehouse: semua menu hanya dilihat (kecuali Unduh Foto), dan di-export, tanpa isi / edit / hapus / import. */
 class ViewerReadOnlyTest extends TestCase
 {
     use RefreshDatabase;
@@ -55,7 +56,9 @@ class ViewerReadOnlyTest extends TestCase
         ]];
     }
 
-    public function test_viewer_can_open_every_page_without_any_button_that_changes_data(): void
+    #[TestWith(['viewer'])]
+    #[TestWith(['warehouse'])]
+    public function test_viewer_can_open_every_page_without_any_button_that_changes_data(string $role): void
     {
         $karu = $this->user('karu');
         [$date, $area, $ids] = $this->forms($karu);
@@ -71,7 +74,7 @@ class ViewerReadOnlyTest extends TestCase
         $batch = ImportBatch::create(['type' => 'daily', 'user_id' => $karu->id, 'file_name' => 'harian.xlsx', 'file_path' => 'imports/harian.xlsx', 'status' => 'preview', 'rows_valid' => 1, 'groups' => []]);
         $order = DB::table('production_orders')->insertGetId(['order_no' => '408894', 'customer_id' => $customer->id]);
         $report = DB::table('production_reports')->insertGetId(['production_date' => $date, 'shift' => 1, 'machine_id' => Machine::where('code', 'CUTP-501')->value('id'), 'order_no' => '408894', 'production_order_id' => $order, 'customer_id' => $customer->id, 'import_batch_id' => $batch->id]);
-        $this->actingAs($this->user('viewer'));
+        $this->actingAs($this->user($role));
 
         $this->get('/')->assertOk()->assertSee('Monitoring Karu')->assertSee('Form Rekapitulasi')->assertSee('Form Daily Supervisor')
             ->assertSee('Jadwal Produksi')->assertSee('Permintaan Bahan')->assertSee('Import Data')->assertSee('Data Master')->assertSee('Karyawan &amp; Akun', false)->assertSee('Log Aktivitas')
@@ -93,6 +96,7 @@ class ViewerReadOnlyTest extends TestCase
         ];
         foreach ($pages as $url) {
             $html = $this->get($url)->assertOk()->getContent();
+            $html = str_replace('btn btn-danger w-full !h-12', '', $html); // tombol buka alarm di akun Warehouse, bukan pengubah data
             foreach (['/edit"', '/create', '/imports/template', 'value="DELETE"', 'btn-danger', '/hapus"', 'openEdit(', 'openStatus(', "dispatch('master-add')"] as $forbidden) {
                 $this->assertStringNotContainsString($forbidden, $html, "$url memuat $forbidden");
             }
@@ -107,11 +111,13 @@ class ViewerReadOnlyTest extends TestCase
         $this->get(route('forms.production.area', [$date, $area->id]))->assertSee(route('forms.production.show', $ids['production']));
     }
 
-    public function test_viewer_can_export_but_cannot_change_anything_even_by_direct_address(): void
+    #[TestWith(['viewer'])]
+    #[TestWith(['warehouse'])]
+    public function test_viewer_can_export_but_cannot_change_anything_even_by_direct_address(string $role): void
     {
         $karu = $this->user('karu');
         [$date, $area, $ids] = $this->forms($karu);
-        $this->actingAs($this->user('viewer'));
+        $this->actingAs($this->user($role));
 
         foreach ($ids as $kind => $id) {
             $this->get(route("forms.$kind.edit", $id))->assertForbidden();
@@ -146,7 +152,8 @@ class ViewerReadOnlyTest extends TestCase
         $checked = 0;
         foreach (Route::getRoutes() as $route) {
             $method = collect($route->methods())->first(fn ($m) => ! in_array($m, ['GET', 'HEAD', 'OPTIONS'], true));
-            if (! $method || ! in_array('auth', $route->gatherMiddleware(), true) || str_starts_with((string) $route->getName(), 'profile.') || $route->getName() === 'logout') {
+            if (! $method || ! in_array('auth', $route->gatherMiddleware(), true) || str_starts_with((string) $route->getName(), 'profile.') || $route->getName() === 'logout'
+                || ($role === 'warehouse' && ($route->getName() === 'material.start' || str_starts_with((string) $route->getName(), 'push.')))) {
                 continue;
             }
             $status = $this->json($method, preg_replace('/\{[^}]+\}/', '1', $route->uri()))->status();
@@ -161,7 +168,9 @@ class ViewerReadOnlyTest extends TestCase
         $this->get(route('forms.production.show', $ids['production']))->assertNotFound();
     }
 
-    public function test_viewer_sees_photos_attached_to_a_form_but_not_loose_uploads(): void
+    #[TestWith(['viewer'])]
+    #[TestWith(['warehouse'])]
+    public function test_viewer_sees_photos_attached_to_a_form_but_not_loose_uploads(string $role): void
     {
         Storage::fake('local');
         $karu = $this->user('karu');
@@ -176,7 +185,7 @@ class ViewerReadOnlyTest extends TestCase
         $attached = $photo(['attachable_type' => $report->getMorphClass(), 'attachable_id' => $report->id]);
         $loose = $photo();
 
-        $this->actingAs($this->user('viewer'));
+        $this->actingAs($this->user($role));
         $this->get(route('attachments.show', $attached))->assertOk();
         $this->get(route('attachments.show', $loose))->assertForbidden();
     }

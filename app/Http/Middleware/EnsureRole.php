@@ -28,9 +28,10 @@ class EnsureRole
             return redirect()->route('profile.edit');
         }
 
-        // Viewer hanya melihat: semua permintaan simpan / ubah / hapus ditolak, kecuali profilnya sendiri
-        if ($user?->role === 'viewer' && ! $request->isMethodSafe() && ! $request->routeIs('profile.*', 'logout')) {
-            abort(403, 'Akun Viewer hanya bisa melihat.');
+        // Viewer & Warehouse hanya melihat: semua permintaan simpan / ubah / hapus ditolak, kecuali profilnya sendiri dan tugas Warehouse (Mulai & notifikasi)
+        if ($user?->isObserver() && ! $request->isMethodSafe() && ! $request->routeIs('profile.*', 'logout')
+            && ! ($user->role === 'warehouse' && $request->routeIs('material.start', 'push.*'))) {
+            abort(403, 'Akun '.$user->roleLabel().' hanya bisa melihat.');
         }
 
         if ($roles && ! $user?->hasRole(...$roles)) {

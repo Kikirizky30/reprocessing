@@ -99,10 +99,20 @@ class User extends Authenticatable
             ->orderBy('name')->get(['id', 'name', 'area_id']);
     }
 
-    /** Admin Master selalu lolos; Admin & Supervisor lolos kecuali yang khusus Admin Master (hasRole('master')). */
+    /**
+     * Admin Master selalu lolos; Admin & Supervisor lolos kecuali yang khusus Admin Master (hasRole('master')).
+     * Warehouse ikut lolos di semua yang boleh dilihat Viewer (lihat & export), selain tugasnya sendiri.
+     */
     public function hasRole(string ...$roles): bool
     {
-        return $this->isMaster() || ($this->isAdmin() && $roles !== ['master']) || in_array($this->role, $roles, true);
+        return $this->isMaster() || ($this->isAdmin() && $roles !== ['master']) || in_array($this->role, $roles, true)
+            || ($this->isObserver() && in_array('viewer', $roles, true));
+    }
+
+    /** Viewer & Warehouse: melihat semua menu dan export, tanpa bisa mengubah data (Warehouse tetap bisa menekan Mulai & mengatur notifikasinya). */
+    public function isObserver(): bool
+    {
+        return in_array($this->role, ['viewer', 'warehouse'], true);
     }
 
     /** Khusus Admin Master: Unduh Foto dan mengatur akun Admin Master. */

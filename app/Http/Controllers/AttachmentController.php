@@ -53,8 +53,8 @@ class AttachmentController extends Controller
             };
             abort_unless($visible, 403);
         }
-        // Viewer: semua foto yang menempel ke data yang masih ada, bukan unggahan yang belum ditempel / data terhapus
-        if ($user->role === 'viewer' && $attachment->user_id !== $user->id) {
+        // Viewer & Warehouse: semua foto yang menempel ke data yang masih ada, bukan unggahan yang belum ditempel / data terhapus
+        if ($user->isObserver() && $attachment->user_id !== $user->id) {
             $parent = $attachment->attachable;
             abort_unless($parent && (! method_exists($parent, 'form') || $parent->form), 403);
         }

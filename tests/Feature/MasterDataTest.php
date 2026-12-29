@@ -35,7 +35,7 @@ class MasterDataTest extends TestCase
         foreach (['warehouse', 'karu', 'viewer'] as $role) {
             $user = $this->user($role);
             foreach ($pages as $page) {
-                $role === 'viewer' // Viewer melihat semua halaman, tanpa tombol pengubah
+                $role !== 'karu' // Viewer & Warehouse melihat semua halaman, tanpa tombol pengubah
                     ? $this->actingAs($user)->get(route($page))->assertOk()->assertDontSee("dispatch('master-add')", false)->assertDontSee('openEdit(')
                     : $this->actingAs($user)->get(route($page))->assertForbidden();
             }

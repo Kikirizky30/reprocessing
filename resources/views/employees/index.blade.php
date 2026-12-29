@@ -59,7 +59,7 @@
                     </div>
                 @endif
                 <div class="flex gap-2">
-                    @if (auth()->user()->role === 'viewer')
+                    @if (auth()->user()->isObserver())
                         {{-- hanya melihat --}}
                     @elseif (! $manage)
                         <span class="text-[12.5px]" style="color:var(--muted)">Hanya bisa diubah Admin Master</span>
@@ -101,7 +101,7 @@
                         </td>
                         <td style="color:var(--muted)">{{ $u?->last_login_at?->format('d/m/Y H:i') ?? '–' }}</td>
                         <td class="num">
-                            @if (auth()->user()->role === 'viewer')
+                            @if (auth()->user()->isObserver())
                         {{-- hanya melihat --}}
                     @elseif (! $manage)
                                 <span class="text-[12px]" style="color:var(--muted)">Hanya Admin Master</span>

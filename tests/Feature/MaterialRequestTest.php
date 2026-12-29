@@ -149,7 +149,8 @@ class MaterialRequestTest extends TestCase
         $alarm = 'Suara alarm belum aktif';
         $this->actingAs($this->user('warehouse'))->get(route('dashboard'))->assertOk()->assertSee($alarm);
         $this->get(route('material.index'))->assertOk()->assertSee($alarm);
-        $this->get(route('schedules.index'))->assertForbidden();
+        $this->get(route('schedules.index'))->assertOk()->assertSee($alarm);          // halaman yang hanya dilihat tetap membunyikan alarm
+        $this->get(route('forms.production.index'))->assertOk()->assertSee($alarm);
         $this->actingAs($this->user('karu'))->get(route('material.index'))->assertOk()->assertSee('Panggil warehouse')->assertDontSee($alarm);
         $this->assertSame('material.index', $this->user('warehouse')->homeRoute());
     }
