@@ -197,7 +197,7 @@
     <div class="card card-pad mx-card">
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0">
-                <div class="card-title flex items-center gap-1">Sebaran item per mesin
+                <div class="card-title flex items-center gap-1">Matriks Sebaran Item / Efficiency Process
                     <x-info-tip>
                         <ul>
                             <li><b>Angka</b> = jumlah material (kode / ukuran pipa) berbeda yang dikerjakan mesin dalam satu minggu. Material sama dari beberapa PRO dihitung 1</li>
