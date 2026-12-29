@@ -3,10 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\Attachment;
+use App\Models\Customer;
 use App\Models\FormOption;
 use App\Models\Machine;
 use App\Models\ProductionForm;
 use App\Models\ProductionFormProblem;
+use App\Models\ProductionSchedule;
 use App\Models\User;
 use App\Services\KaruFormService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -116,11 +118,20 @@ class DowntimeFollowUpTest extends TestCase
 
         // Monitoring Karu: kartu mesin menampilkan downtime panjang beserta tindak lanjut & fotonya (juga untuk karu lain)
         $date = now()->subDay()->toDateString();
-        $this->assertSame([[
-            'name' => 'Seting Cekam Ngecap', 'dt_type' => 'unplanned', 'minutes' => 45, 'shift' => 1, 'order_no' => '408894',
+        $followUps = fn () => $this->actingAs($supervisor)->getJson(route('forms.monitoring.data', ['date' => $date]))->assertOk()->json('machines.0.follow_ups');
+        $expected = [
+            'material' => null, 'customer' => null, // PRO belum ada di jadwal PPIC
+            'name' => 'Seting Cekam Ngecap', 'dt_type' => 'unplanned', 'minutes' => 45, 'shift' => 1, 'order_no' => '408894', 'dimension' => 'Ø10',
             'root_cause' => 'Ganjel cekam lepas', 'corrective_action' => 'Pasang ganjel cekam', 'pic' => 'Opr', 'status' => 'close',
             'photos' => [Attachment::find($photo)->url()],
-        ]], $this->actingAs($supervisor)->getJson(route('forms.monitoring.data', ['date' => $date]))->assertOk()->json('machines.0.follow_ups'));
+        ];
+        $this->assertSame([$expected], $followUps());
+
+        // material & customer dari jadwal PPIC; baris terbaru yang terisi yang dipakai
+        $schedule = ['machine_id' => $haven->id, 'order_no' => '408894', 'source' => 'manual'];
+        ProductionSchedule::create($schedule + ['schedule_date' => $date, 'material_code' => 'X1B13AIA0100+08620', 'customer_id' => Customer::create(['name' => 'RINNAI INDONESIA'])->id]);
+        ProductionSchedule::create($schedule + ['schedule_date' => now()->toDateString()]);
+        $this->assertSame([['material' => 'X1B13AIA0100+08620', 'customer' => 'RINNAI INDONESIA'] + $expected], $followUps());
         $this->actingAs($other)->get(Attachment::find($photo)->url())->assertOk();
 
         // menit diturunkan di bawah 30: tindak lanjut dikosongkan dan fotonya dihapus beserta filenya

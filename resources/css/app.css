@@ -502,7 +502,8 @@ body { font-family: var(--font-sans); font-size: 14px; -webkit-font-smoothing: a
 .md-card .md-fu-head { background: #fde68a; color: #78350f; font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; padding: 4px 6px; }
 .md-card .md-fu-item { padding: 6px; border-top: 1px solid #e5e7eb; font-size: 11.5px; }
 .md-card .md-fu-name { font-weight: 700; text-transform: uppercase; font-size: 10.5px; }
-.md-card .md-fu-meta { color: #6b7280; font-size: 10.5px; }
+.md-card .md-fu-meta { color: #6b7280; font-size: 10.5px; overflow-wrap: anywhere; }
+.md-card .md-fu-meta b { color: #1f2937; font-weight: 600; }
 .md-card .md-fu-status { flex-shrink: 0; border-radius: 4px; padding: 1px 6px; font-size: 10px; font-weight: 800; color: #fff; }
 .md-card .md-fu-status.is-open { background: #dc2626; }
 .md-card .md-fu-status.is-close { background: #16a34a; }

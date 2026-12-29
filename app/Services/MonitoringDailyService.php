@@ -105,8 +105,9 @@ class MonitoringDailyService
         $planning = $this->planning($from->toDateString(), $monthEnd->toDateString(), $f);
         $day = $date->toDateString();
         $prev = $prevDate->toDateString();
+        $orderNos = $items->where('date', $day)->pluck('order_no')->filter()->unique()->values();
         $machines = $this->machineRows($items->where('date', $day), $problems->where('date', $day), $planning->where('date', $day),
-            $this->customersByPro($items->where('date', $day)->pluck('order_no')->filter()->unique()->values()));
+            $this->customersByPro($orderNos), $this->materialsByPro($orderNos));
         if (! $withKaru) {
             $machines = array_map(fn (array $m) => [
                 'pros' => array_map(fn (array $p) => array_diff_key($p, ['karus' => true]), $m['pros']),
@@ -270,7 +271,7 @@ class MonitoringDailyService
             ->when($f['groups'], fn ($q) => $q->whereIn('m.type', $f['groups']))
             ->when($f['area_id'], fn ($q) => $q->where('m.area_id', $f['area_id']))
             ->when($f['shift'], fn ($q) => $q->where('f.shift', $f['shift']))
-            ->select('p.id', 'f.form_date', 'f.shift', 'i.machine_id', 'i.order_no', 'p.production_form_item_id', 'p.kind', 'o.label', 'o.dt_type', 'p.other_text', 'p.minutes',
+            ->select('p.id', 'f.form_date', 'f.shift', 'i.machine_id', 'i.order_no', 'i.dimension', 'p.production_form_item_id', 'p.kind', 'o.label', 'o.dt_type', 'p.other_text', 'p.minutes',
                 'p.root_cause', 'p.corrective_action', 'p.pic', 'p.status')
             ->get();
         $photos = Attachment::where('attachable_type', 'production_problem')
@@ -291,6 +292,7 @@ class MonitoringDailyService
                 'minutes' => (int) $r->minutes,
                 'shift' => (int) $r->shift,
                 'order_no' => $r->order_no,
+                'dimension' => $r->dimension,
                 'root_cause' => $r->root_cause,
                 'corrective_action' => $r->corrective_action,
                 'pic' => $r->pic,
@@ -404,8 +406,11 @@ class MonitoringDailyService
      *
      * @return list<array<string, mixed>>
      */
-    /** @param  Collection<string, string>  $customers  nama customer per No. PRO (dari schedule) */
-    private function machineRows(Collection $items, Collection $problems, Collection $planning, Collection $customers): array
+    /**
+     * @param  Collection<string, string>  $customers  nama customer per No. PRO (dari schedule)
+     * @param  Collection<string, string>  $materials  kode material per No. PRO (dari schedule)
+     */
+    private function machineRows(Collection $items, Collection $problems, Collection $planning, Collection $customers, Collection $materials): array
     {
         $defaultTarget = (float) config('production.monitoring.target_efficiency', 85);
         $probByMachine = $problems->groupBy('machine_id');
@@ -415,7 +420,7 @@ class MonitoringDailyService
         // Mesin yang punya Form Rekapan atau planning; yang belum ada datanya tampil 0.
         $ids = $itemsByMachine->keys()->merge($planByMachine->keys())->unique();
 
-        return $ids->map(function (int $machineId) use ($itemsByMachine, $planByMachine, $probByMachine, $defaultTarget, $customers) {
+        return $ids->map(function (int $machineId) use ($itemsByMachine, $planByMachine, $probByMachine, $defaultTarget, $customers, $materials) {
             $rows = $itemsByMachine->get($machineId, collect());
             $plans = $planByMachine->get($machineId, collect());
             $first = $rows->first() ?? $plans->first();
@@ -460,7 +465,10 @@ class MonitoringDailyService
                 'ng_pros' => self::ngProRows($rows, $customers),
                 'inputs' => self::inputRows($rows, $probs, $customers),
                 // downtime panjang dengan root cause, tindakan perbaikan, status & PIC (urut menit terbesar)
-                'follow_ups' => $probs->pluck('follow_up')->filter()->sortByDesc('minutes')->values()->all(),
+                'follow_ups' => $probs->pluck('follow_up')->filter()->sortByDesc('minutes')->map(fn (array $u) => [
+                    'material' => $materials->get((string) $u['order_no']),
+                    'customer' => $customers->get((string) $u['order_no']),
+                ] + $u)->values()->all(),
                 'table' => [
                     'cutting' => ['minutes' => $cut, 'pct' => self::percent($cut, $totalTime, 0) ?? 0],
                     'downtime' => $activities('dt'),
@@ -603,6 +611,25 @@ class MonitoringDailyService
             ->whereIn('s.order_no', $orderNos->all())
             ->orderBy('s.schedule_date')
             ->pluck('c.name', 's.order_no');
+    }
+
+    /**
+     * Kode material per No. PRO dari schedule (baris terbaru yang punya kode material).
+     *
+     * @param  Collection<int, string>  $orderNos
+     * @return Collection<string, string>
+     */
+    private function materialsByPro(Collection $orderNos): Collection
+    {
+        if ($orderNos->isEmpty()) {
+            return collect();
+        }
+
+        return DB::table('production_schedules')
+            ->whereIn('order_no', $orderNos->all())
+            ->whereNotNull('material_code')->where('material_code', '!=', '')
+            ->orderBy('schedule_date')
+            ->pluck('material_code', 'order_no');
     }
 
     /**

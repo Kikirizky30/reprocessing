@@ -288,7 +288,7 @@
                     <li><b>Actual / Plan</b> = Total pcs aktual ÷ Qty planning jadwal PPIC × 100 (hanya saat Shift = Semua)</li>
                     <li><b>Baris downtime / set up</b>: MNT = jumlah menit, FREQ = berapa kali diisi, % = menit ÷ jam kerja. Bongkar masuk kelompok Set Up.</li>
                     <li><b>Total downtime</b> = menit Downtime + Set Up + Bongkar dan % terhadap jam kerja</li>
-                    <li><b>Downtime {{ \App\Services\KaruFormService::followUpMinutes() }} mnt ke atas</b> (kotak kuning): root cause, tindakan perbaikan, status OPEN / CLOSE, PIC &amp; foto yang diisi karu.</li>
+                    <li><b>Downtime {{ \App\Services\KaruFormService::followUpMinutes() }} mnt ke atas</b> (kotak kuning): root cause, tindakan perbaikan, status OPEN / CLOSE, PIC &amp; foto yang diisi karu. Material &amp; customer dari jadwal PPIC sesuai No. PRO.</li>
                     <li><b>Lihat rincian PRO</b> (tombol hijau di bawah kartu): grafik &amp; tabel PRO mana saja yang menyumbang Set Up dan Downtime di mesin itu.</li>
                 </ul>
                 <div class="info-src">Sumber: Form Rekapan karu pada tanggal &amp; shift yang sedang difilter (grup mesin bila dipilih), per mesin (semua PRO digabung).</div>
@@ -351,6 +351,9 @@
                                     <div class="min-w-0 flex-1">
                                         <div class="md-fu-name" x-text="u.name"></div>
                                         <div class="md-fu-meta" x-text="[num(u.minutes) + ' mnt', u.dt_type === 'planned' ? 'Planned DT' : (u.dt_type === 'unplanned' ? 'Unplanned DT' : ''), 'Shift ' + u.shift, u.order_no ? 'PRO ' + u.order_no : ''].filter(Boolean).join(' · ')"></div>
+                                        {{-- material & customer dari jadwal PPIC (No. PRO); ukuran dari Form Rekapan --}}
+                                        <div class="md-fu-meta">Material: <b x-text="[u.material, u.dimension].filter(Boolean).join(' · ') || '–'"></b></div>
+                                        <div class="md-fu-meta">Customer: <b x-text="u.customer || '–'"></b></div>
                                     </div>
                                     <span class="md-fu-status" :class="u.status === 'close' ? 'is-close' : 'is-open'" x-text="u.status === 'close' ? 'CLOSE' : 'OPEN'"></span>
                                 </div>
