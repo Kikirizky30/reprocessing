@@ -86,7 +86,7 @@ class DashboardService
 
     public function data(array $f): array
     {
-        $key = 'dash6:v'.Cache::get('dashboard_version', 1).':'.md5(json_encode($f));
+        $key = 'dash8:v'.Cache::get('dashboard_version', 1).':'.md5(json_encode($f));
 
         return Cache::remember($key, now()->addMinutes(30), fn () => $this->build($f));
     }
@@ -589,11 +589,15 @@ class DashboardService
             ->values()->all();
     }
 
+    /** Kolom penggantian di matriks sebaran item: kunci downtime_reasons (kolom Excel) => judul kolom. */
+    public const SETUP_CHANGES = ['ganti panjang' => 'Ganti panjang', 'seting awal' => 'Setting awal / ganti diameter', 'ganti tebal' => 'Ganti tebal'];
+
     /**
      * Matriks sebaran item: jumlah material berbeda yang dikerjakan tiap mesin per minggu (Senin–Minggu, nomor minggu ISO).
      * Minggu yang tidak tercakup penuh oleh periode / data ditandai partial. Mesin aktif tanpa data tetap tampil (0).
+     * changes = berapa kali tiap SETUP_CHANGES terisi selama periode (1 baris produksi = 1 kali, sama dengan kejadian di pareto downtime).
      *
-     * @return array{weeks: list<array{label: string, from: string, to: string, partial: bool}>, groups: list<array{name: string, machines: list<array{code: string, counts: list<int>, total: int}>}>}
+     * @return array{weeks: list<array{label: string, from: string, to: string, partial: bool}>, groups: list<array{name: string, machines: list<array{code: string, counts: list<int>, total: int, changes: list<int>}>}>}
      */
     private function itemMatrix(array $f): array
     {
@@ -617,25 +621,31 @@ class DashboardService
             ->map(fn (Collection $g) => $g->groupBy(fn ($r) => Carbon::parse($r->production_date)->startOfWeek(Carbon::MONDAY)->toDateString())
                 ->map(fn (Collection $w) => $w->unique('material_id')->count()));
 
+        $changes = $this->base('daily_downtime_summaries', $f)->join('downtime_reasons as r', 'r.id', '=', 's.downtime_reason_id')
+            ->whereIn('r.key', array_keys(self::SETUP_CHANGES))
+            ->selectRaw('s.machine_id, r.key reason_key, SUM(s.occurrences) n')->groupBy('s.machine_id', 'r.key')->get()
+            ->groupBy('machine_id')->map(fn (Collection $g) => $g->pluck('n', 'reason_key'));
+
         $tables = config('production.item_matrix');
         $types = array_merge(...array_values($tables));
         $machines = DB::table('machines')
-            ->where(fn ($q) => $q->whereIn('id', $items->keys())->orWhere(fn ($q) => $q->where('is_active', true)->whereIn('type', $types)
+            ->where(fn ($q) => $q->whereIn('id', $items->keys()->merge($changes->keys())->unique())->orWhere(fn ($q) => $q->where('is_active', true)->whereIn('type', $types)
                 ->when($f['area_id'], fn ($q) => $q->where('area_id', $f['area_id']))
                 ->when($f['building'], fn ($q) => $q->where('building', $f['building']))
                 ->when($f['machine_ids'], fn ($q) => $q->whereIn('id', $f['machine_ids']))
                 ->when($f['processes'] ?? [], fn ($q, $names) => $q->whereIn('type', self::processTypes($names)))))
             ->orderBy('code')->get(['id', 'code', 'type'])
-            ->map(function ($m) use ($items, $weeks) {
+            ->map(function ($m) use ($items, $weeks, $changes) {
                 $counts = array_map(fn ($w) => (int) ($items[$m->id][$w] ?? 0), array_keys($weeks));
 
-                return ['type' => $m->type, 'code' => $m->code, 'counts' => $counts, 'total' => array_sum($counts)];
+                return ['type' => $m->type, 'code' => $m->code, 'counts' => $counts, 'total' => array_sum($counts),
+                    'changes' => array_map(fn ($key) => (int) ($changes[$m->id][$key] ?? 0), array_keys(self::SETUP_CHANGES))];
             })->sortByDesc('total');
 
         return [
             'weeks' => array_values($weeks),
             'groups' => $machines->groupBy(fn ($m) => collect($tables)->search(fn ($t) => in_array($m['type'], $t, true)) ?: 'Lainnya')
-                ->map(fn (Collection $g, $name) => ['name' => $name, 'machines' => $g->map(fn ($m) => ['code' => $m['code'], 'counts' => $m['counts'], 'total' => $m['total']])->values()->all()])
+                ->map(fn (Collection $g, $name) => ['name' => $name, 'machines' => $g->map(fn ($m) => ['code' => $m['code'], 'counts' => $m['counts'], 'total' => $m['total'], 'changes' => $m['changes']])->values()->all()])
                 ->sortBy(fn ($g) => array_search($g['name'], [...array_keys($tables), 'Lainnya'], true))->values()->all(),
         ];
     }

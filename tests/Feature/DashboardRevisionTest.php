@@ -89,6 +89,7 @@ class DashboardRevisionTest extends TestCase
         $b = Machine::create(['code' => 'CUTP-510', 'type' => 'CUTP']);
         $c = Machine::create(['code' => 'CUTC-518', 'type' => 'CUTC']);
         $deb = Machine::create(['code' => 'DEB-501', 'type' => 'DEB']);
+        $laser = Machine::create(['code' => 'CUTL-501', 'type' => 'CUTL']);
         Machine::create(['code' => 'CUTC-504', 'type' => 'CUTC']);                          // tanpa data: tetap tampil
         Machine::create(['code' => 'CUTC-599', 'type' => 'CUTC', 'is_active' => false]);    // nonaktif tanpa data: tidak tampil
         $mat = fn (string $code) => DB::table('materials')->insertGetId(['code' => $code]);
@@ -104,15 +105,33 @@ class DashboardRevisionTest extends TestCase
         $row('2026-11-10', $a, $m3, '7');
         $row('2026-11-10', $c, $m1, '8');
         $row('2026-11-10', $deb, $m1, '9');
+        $row('2026-11-05', $laser, $m1, '10');
+
+        // penggantian: jumlah kejadian selama periode; mesin tanpa material tetap tampil bila ada penggantian
+        $setup = DB::table('downtime_categories')->insertGetId(['key' => 'setup', 'name' => 'Set Up']);
+        $reason = fn (string $key) => DB::table('downtime_reasons')->insertGetId(['downtime_category_id' => $setup, 'key' => $key, 'name' => $key]);
+        [$awal, $panjang, $tebal, $lain] = [$reason('seting awal'), $reason('ganti panjang'), $reason('ganti tebal'), $reason('lain')];
+        $swaging = Machine::create(['code' => 'EXSW-501', 'type' => 'EXSW']);
+        $change = fn (string $date, Machine $m, int $reasonId, int $n, int $shift = 1) => DB::table('daily_downtime_summaries')->insert(['production_date' => $date, 'shift' => $shift,
+            'machine_id' => $m->id, 'downtime_reason_id' => $reasonId, 'downtime_category_id' => $setup, 'minutes' => 10 * $n, 'frequency' => 99, 'occurrences' => $n]);
+        $change('2026-11-02', $a, $panjang, 3);
+        $change('2026-11-10', $a, $panjang, 2, 2);
+        $change('2026-11-10', $a, $awal, 1);
+        $change('2026-11-10', $a, $lain, 7);
+        $change('2026-12-05', $a, $panjang, 50); // di luar periode
+        $change('2026-11-10', $swaging, $tebal, 4);
 
         $x = $this->actingAs($user)->getJson('/dashboard/data?from=2026-10-01&to=2026-11-30&period=day')->assertOk()->json('item_matrix');
+        $changes = array_merge(...array_map(fn ($g) => array_column($g['machines'], 'changes', 'code'), $x['groups']));
+        $this->assertSame([[5, 1, 0], [0, 0, 0], [0, 0, 4]], [$changes['CUTP-509'], $changes['CUTP-510'], $changes['EXSW-501']], 'ganti panjang, setting awal, ganti tebal');
 
         $this->assertSame([['W44', '2026-11-01', true], ['W45', '2026-11-02', false], ['W46', '2026-11-09', true]],
             array_map(fn ($w) => [$w['label'], $w['from'], $w['partial']], $x['weeks']));
         $this->assertSame([
-            'Haven & Laser' => ['CUTP-509' => [0, 2, 1], 'CUTP-510' => [1, 0, 0]],
+            'Haven' => ['CUTP-509' => [0, 2, 1], 'CUTP-510' => [1, 0, 0]],
+            'Laser' => ['CUTL-501' => [0, 1, 0]],
             'Circle' => ['CUTC-518' => [0, 0, 1], 'CUTC-504' => [0, 0, 0]],
-            'Lainnya' => ['DEB-501' => [0, 0, 1]],
+            'Lainnya' => ['DEB-501' => [0, 0, 1], 'EXSW-501' => [0, 0, 0]],
         ], array_combine(array_column($x['groups'], 'name'), array_map(fn ($g) => array_column($g['machines'], 'counts', 'code'), $x['groups'])));
 
         // filter proses ikut berlaku; tanpa data = kosong

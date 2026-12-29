@@ -122,12 +122,30 @@ const niceCeil = (v) => {
 };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const fmtDate = (s) => { if (!s) return '-'; const [y, m, d] = s.split('-'); return `${+d} ${MONTHS[+m - 1]}`; };
+/* Nomor minggu ISO (Senin–Minggu) seperti kolom W di Matriks Sebaran Item; tahunnya mengikuti hari Kamis minggu itu. */
+const isoWeek = (s) => {
+    const [y, m, d] = s.split('-').map(Number), thu = new Date(Date.UTC(y, m - 1, d));
+    thu.setUTCDate(thu.getUTCDate() + 4 - (thu.getUTCDay() || 7));
+    const year = thu.getUTCFullYear();
+    return { year, week: Math.ceil(((thu - Date.UTC(year, 0, 1)) / 864e5 + 1) / 7) };
+};
 const periodLabel = (s, period) => {
     if (!s) return '';
     const [y, m, d] = s.split('-');
     if (period === 'month') return `${MONTHS[+m - 1]} ${y.slice(2)}`;
-    if (period === 'week') return `Mg ${+d} ${MONTHS[+m - 1]}`;
+    if (period === 'week') return `W${isoWeek(s).week}`;
     return `${+d} ${MONTHS[+m - 1]}`;
+};
+/* Label sumbu grafik; minggu dari beberapa tahun diberi tahun (W48 '25) supaya tidak tertukar */
+const periodLabels = (list, period) => {
+    const years = period === 'week' && new Set(list.map(s => isoWeek(s).year)).size > 1;
+    return list.map(s => periodLabel(s, period) + (years ? ` '${String(isoWeek(s).year).slice(2)}` : ''));
+};
+/* Judul kotak keterangan grafik: minggu disertai tanggalnya, mis. "W48 · 23 Nov – 29 Nov" */
+const periodTitle = (s, period) => {
+    if (!s || period !== 'week') return periodLabel(s, period);
+    const [y, m, d] = s.split('-').map(Number);
+    return `${periodLabel(s, period)} · ${fmtDate(s)} – ${fmtDate(new Date(Date.UTC(y, m - 1, d + 6)).toISOString().slice(0, 10))}`;
 };
 
 /* Opsi dasar semua grafik: garis tipis, grid samar, tooltip, tanpa sumbu ganda */
@@ -581,16 +599,18 @@ Alpine.data('dashboard', (cfg) => ({
         if (!g) return [];
         // rata-rata hanya dari minggu penuh supaya minggu yang terpotong tidak menurunkannya
         const full = weeks.map((w, i) => w.partial ? -1 : i).filter(i => i >= 0), idx = full.length ? full : weeks.map((w, i) => i);
-        const rows = g.machines.filter(m => m.total > 0).map(m => ({ ...m, avg: idx.reduce((t, i) => t + m.counts[i], 0) / idx.length }));
+        const rows = g.machines.filter(m => this.mxHasData(m)).map(m => ({ ...m, avg: idx.reduce((t, i) => t + m.counts[i], 0) / idx.length }));
         const top = Math.max(...rows.map(r => r.avg), 1);
         return rows.map(r => ({ ...r, width: r.avg / top * 100 })).sort((a, b) => b.avg - a.avg || b.total - a.total);
     },
-    mxIdle() { return (this.mxGroup()?.machines || []).filter(m => !m.total).map(m => m.code); },
-    /* Kepekatan relatif terhadap angka terbesar di tab yang dibuka */
-    mxStyle(n) {
+    mxHasData(m) { return m.total > 0 || m.changes.some(n => n > 0); },
+    mxIdle() { return (this.mxGroup()?.machines || []).filter(m => !this.mxHasData(m)).map(m => m.code); },
+    /* Kepekatan relatif terhadap angka terbesar di tab yang dibuka; kolom penggantian (change = nomor kolom) dibandingkan per kolom */
+    mxStyle(n, change = null) {
         if (!n) return 'color:var(--muted)';
-        const max = Math.max(...this.mxGroup().machines.flatMap(m => m.counts), 1), p = Math.round(8 + n / max * 82);
-        return `background:color-mix(in srgb, var(--mx) ${p}%, transparent);color:${p > 55 ? '#fff' : 'var(--ink)'};font-weight:${p > 55 ? 600 : 500}`;
+        const all = this.mxGroup().machines.flatMap(m => change === null ? m.counts : [m.changes[change]]);
+        const p = Math.round(8 + n / Math.max(...all, 1) * 82), color = change === null ? '--mx' : '--mx-change';
+        return `background:color-mix(in srgb, var(${color}) ${p}%, transparent);color:${p > 55 ? '#fff' : 'var(--ink)'};font-weight:${p > 55 ? 600 : 500}`;
     },
 
     // ---------- grafik
@@ -685,7 +705,7 @@ Alpine.data('dashboard', (cfg) => ({
                 } },
             stroke: { width: [2, 2, 2, 2.5], colors: [t.surface, t.surface, t.surface, t.series[2]], curve: 'smooth' },
             markers: { size: [0, 0, 0, n > 20 ? 2 : 4], strokeWidth: 2, strokeColors: t.surface, hover: { size: 6 } },
-            xaxis: { categories: tr.map(r => periodLabel(r.period, this.f.period)), axisBorder: { color: t.axis }, axisTicks: { show: false },
+            xaxis: { categories: periodLabels(tr.map(r => r.period), this.f.period), axisBorder: { color: t.axis }, axisTicks: { show: false },
                 labels: { rotate: -45, hideOverlappingLabels: true, style: { fontSize: '11px' } }, tooltip: { enabled: false } },
             yaxis: [
                 // batang memakai ±⅔ tinggi grafik supaya tidak bertabrakan dengan garis cutting time (umumnya 80–95%)
@@ -695,7 +715,7 @@ Alpine.data('dashboard', (cfg) => ({
                 { seriesName: 'Cutting time', opposite: true, min: 0, max: 100, tickAmount: 5,
                     title: { text: 'Cutting time (%)', style: { fontSize: '11px', fontWeight: 500, color: t.muted } }, labels: { formatter: v => fmt(v, 0) + '%' } },
             ],
-            tooltip: { theme: t.mode, shared: true, intersect: false, y: { formatter: (v, o) => {
+            tooltip: { theme: t.mode, shared: true, intersect: false, x: { formatter: (v, o) => periodTitle(tr[o.dataPointIndex]?.period, this.f.period) }, y: { formatter: (v, o) => {
                 if (o.seriesIndex === bars) return v === null || v === undefined ? '-' : fmt(v, 1) + '% jam kerja';
                 const r = tr[o.dataPointIndex], all = tot(r), qty = r[keys[o.seriesIndex]];
                 return `${fmt(qty)} pcs (${fmt(all ? qty / all * 100 : 0, 1)}%)`;
@@ -733,7 +753,7 @@ Alpine.data('dashboard', (cfg) => ({
                 background: { enabled: true, borderWidth: 0, borderRadius: 3, padding: 3, opacity: 0.9 },
                 formatter: (v, o) => v === null || (o.dataPointIndex % step !== 0 && o.dataPointIndex !== tr.length - 1) ? '' : fmt(v, 1) + '%' },
             legend: { show: false },
-            xaxis: { categories: tr.map(r => periodLabel(r.period, this.f.period)), axisBorder: { color: t.axis }, axisTicks: { show: false },
+            xaxis: { categories: periodLabels(tr.map(r => r.period), this.f.period), axisBorder: { color: t.axis }, axisTicks: { show: false },
                 labels: { rotate: -45, hideOverlappingLabels: true, style: { fontSize: '11px' } }, tickAmount: Math.min(tr.length, 10), tooltip: { enabled: false } },
             yaxis: [
                 { seriesName: 'NC %', opposite: true, min: 0, max: dMax, tickAmount: 5, title: { text: 'NC / Reject %', style: { fontSize: '11px', fontWeight: 500 } },
@@ -742,7 +762,7 @@ Alpine.data('dashboard', (cfg) => ({
                 { seriesName: 'Yield', min: yMin, max: yMax, tickAmount: 5, title: { text: 'Yield %', style: { fontSize: '11px', fontWeight: 500 } },
                     labels: { formatter: v => fmt(v, 0) + '%' } },
             ],
-            tooltip: { theme: t.mode, shared: true, intersect: false, y: { formatter: v => v === null || v === undefined ? '-' : fmt(v, 2) + '%' } },
+            tooltip: { theme: t.mode, shared: true, intersect: false, x: { formatter: (v, o) => periodTitle(tr[o.dataPointIndex]?.period, this.f.period) }, y: { formatter: v => v === null || v === undefined ? '-' : fmt(v, 2) + '%' } },
         }));
     },
 
@@ -773,7 +793,7 @@ Alpine.data('dashboard', (cfg) => ({
             dataLabels: { enabled: true, enabledOnSeries: [bars], offsetY: -8, style: { fontSize: '9.5px', fontWeight: 600 },
                 background: { enabled: true, borderWidth: 0, borderRadius: 3, padding: 3, opacity: 0.9 },
                 formatter: (v, o) => !v || (o.dataPointIndex % step !== 0 && o.dataPointIndex !== n - 1) ? '' : fmt(v, 0) },
-            xaxis: { categories: dt.periods.map(p => periodLabel(p, this.f.period)), axisBorder: { color: t.axis }, axisTicks: { show: false },
+            xaxis: { categories: periodLabels(dt.periods, this.f.period), axisBorder: { color: t.axis }, axisTicks: { show: false },
                 labels: { rotate: -45, hideOverlappingLabels: true, style: { fontSize: '11px' } }, tooltip: { enabled: false } },
             yaxis: [
                 ...dt.series.map((s, i) => ({ seriesName: dt.series[0].name, show: i === 0, min: 0, max: niceCeil(barMax * 1.15), tickAmount: 4,
@@ -781,7 +801,7 @@ Alpine.data('dashboard', (cfg) => ({
                 { seriesName: 'Cutting time', opposite: true, min: 0, max: niceCeil(Math.max(1, ...(dt.cutting || [0])) * 1.15), tickAmount: 4,
                     title: { text: 'Cutting time (jam)', style: { fontSize: '11px', fontWeight: 500, color: t.muted } }, labels: { formatter: v => fmt(v, 0) } },
             ],
-            tooltip: { theme: t.mode, shared: true, intersect: false, y: { formatter: v => v === null || v === undefined ? '-' : fmt(v, 1) + ' jam' } },
+            tooltip: { theme: t.mode, shared: true, intersect: false, x: { formatter: (v, o) => periodTitle(dt.periods[o.dataPointIndex], this.f.period) }, y: { formatter: v => v === null || v === undefined ? '-' : fmt(v, 1) + ' jam' } },
         }));
     },
 
@@ -830,7 +850,7 @@ Alpine.data('dashboard', (cfg) => ({
     },
     dtRange(s = this.dt) {
         const r = s.data;
-        if (!r) return s.bucket ? periodLabel(s.bucket, this.f.period) : 'seluruh periode filter';
+        if (!r) return s.bucket ? periodTitle(s.bucket, this.f.period) : 'seluruh periode filter';
         return r.from === r.to ? fmtDate(r.from) : `${fmtDate(r.from)} – ${fmtDate(r.to)}`;
     },
     /* rata-rata menit per kejadian, mis. 7,4 jam ÷ 59× = 7,5 menit */
@@ -1051,10 +1071,10 @@ Alpine.data('dashboard', (cfg) => ({
             plotOptions: { bar: { columnWidth: n > 20 ? '72%' : '50%', borderRadius: 4, borderRadiusApplication: 'end', borderRadiusWhenStacked: 'last',
                 dataLabels: { total: { enabled: true, offsetY: -2, style: { fontSize: '10px', fontWeight: 600, color: t.ink2 },
                     formatter: (v, o) => (o?.dataPointIndex ?? 0) % step === 0 ? fmt(v, 0) : '' } } } },
-            xaxis: { categories: dt.periods.map(p => periodLabel(p, this.f.period)), axisBorder: { color: t.axis }, axisTicks: { show: false },
+            xaxis: { categories: periodLabels(dt.periods, this.f.period), axisBorder: { color: t.axis }, axisTicks: { show: false },
                 labels: { rotate: -45, hideOverlappingLabels: true, style: { fontSize: '11px' } }, tooltip: { enabled: false } },
             yaxis: { min: 0, tickAmount: 4, title: { text: 'Jam', style: { fontSize: '11px', fontWeight: 500, color: t.muted } }, labels: { formatter: v => fmt(v, 0) } },
-            tooltip: { theme: t.mode, shared: true, intersect: false, y: { formatter: v => v === null || v === undefined ? '-' : fmt(v, 1) + ' jam' } },
+            tooltip: { theme: t.mode, shared: true, intersect: false, x: { formatter: (v, o) => periodTitle(dt.periods[o.dataPointIndex], this.f.period) }, y: { formatter: v => v === null || v === undefined ? '-' : fmt(v, 1) + ' jam' } },
         }));
     },
 

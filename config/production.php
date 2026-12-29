@@ -214,7 +214,8 @@ return [
 
     // Tabel "Matriks sebaran item" di dashboard Production: jenis mesin per tabel (jenis lain masuk tabel "Lainnya" bila ada datanya)
     'item_matrix' => [
-        'Haven & Laser' => ['CUTP', 'CUTL'],
+        'Haven' => ['CUTP'],
+        'Laser' => ['CUTL'],
         'Circle' => ['CUTC', 'CUTH', 'CUTS'],
     ],
 

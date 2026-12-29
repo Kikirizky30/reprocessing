@@ -205,6 +205,7 @@
                             <li><b>Rata-rata</b> = rata-rata item per minggu, dari minggu yang penuh saja</li>
                             <li><b>Warna</b> dibandingkan dengan angka terbesar di kelompok mesin yang dibuka</li>
                             <li>Baris tanpa material di Excel tidak dihitung</li>
+                            <li><b>Berapa kali ganti</b> (kolom hijau) = total selama periode yang dipilih. Satu baris produksi yang menit Ganti Panjang / Seting Awal / Ganti Tebal-nya terisi dihitung 1 kali. Warna dibandingkan per kolom</li>
                         </ul>
                         <div class="info-src">Sumber: data produksi hasil import Excel, sesuai filter periode, shift, gudang, area &amp; mesin yang sedang dipilih.</div>
                     </x-info-tip>
@@ -221,15 +222,21 @@
         <div x-show="mxRows().length">
             <div class="mt-3 overflow-x-auto">
                 <table class="mx">
-                    <thead><tr><th>Mesin</th>
+                    <thead>
+                    <tr><th></th><th :colspan="(d?.item_matrix?.weeks || []).length + 1"></th><th colspan="{{ count(\App\Services\DashboardService::SETUP_CHANGES) }}" class="mx-change-head">Berapa kali ganti (selama periode)</th></tr>
+                    <tr><th>Mesin</th>
                         <template x-for="w in (d?.item_matrix?.weeks || [])" :key="w.from"><th :title="fmtDate(w.from) + ' – ' + fmtDate(w.to)" x-text="w.label + (w.partial ? '*' : '')"></th></template>
                         <th class="mx-avg">Rata-rata / minggu</th>
+                        @foreach (\App\Services\DashboardService::SETUP_CHANGES as $label)
+                            <th class="mx-change">{{ $label }}</th>
+                        @endforeach
                     </tr></thead>
                     <tbody>
                     <template x-for="m in mxRows()" :key="m.code">
                         <tr><td x-text="m.code"></td>
                             <template x-for="(n, i) in m.counts" :key="i"><td><span class="mx-cell" :style="mxStyle(n)" x-text="n || '·'"></span></td></template>
                             <td class="mx-avg"><span class="flex items-center gap-2.5"><span class="w-9 text-right font-semibold" x-text="num(m.avg, 1)"></span><span class="pro-bar flex-1"><span :style="'width:' + m.width + '%;background:var(--mx)'"></span></span></span></td>
+                            <template x-for="(n, i) in m.changes" :key="'c' + i"><td><span class="mx-cell" :style="mxStyle(n, i)" x-text="n ? num(n) + '×' : '·'"></span></td></template>
                         </tr>
                     </template>
                     </tbody>
