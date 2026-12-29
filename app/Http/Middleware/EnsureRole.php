@@ -28,6 +28,11 @@ class EnsureRole
             return redirect()->route('profile.edit');
         }
 
+        // Viewer hanya melihat: semua permintaan simpan / ubah / hapus ditolak, kecuali profilnya sendiri
+        if ($user?->role === 'viewer' && ! $request->isMethodSafe() && ! $request->routeIs('profile.*', 'logout')) {
+            abort(403, 'Akun Viewer hanya bisa melihat.');
+        }
+
         if ($roles && ! $user?->hasRole(...$roles)) {
             abort(403, 'Menu ini tidak tersedia untuk role Anda.');
         }

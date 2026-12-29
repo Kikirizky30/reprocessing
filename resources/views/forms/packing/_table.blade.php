@@ -55,7 +55,7 @@
                     <td>
                         <div class="sheet-pre"><span>PRO</span><b>{{ $c->order_no ?: '–' }}</b></div>
                         @if ($isRepair)<div class="sheet-pre mt-1"><span>NCR</span>{{ $c->ncr_no ?: '–' }}</div>@endif
-                        <div class="sheet-pre mt-1"><span>Cust</span>@if ($c->customer && $user->hasRole('produksi'))<a href="{{ route('customers.show', $c->customer) }}" class="underline underline-offset-2">{{ $c->customer->name }}</a>@else{{ $c->customer?->name ?? '–' }}@endif</div>
+                        <div class="sheet-pre mt-1"><span>Cust</span>@if ($c->customer && $user->hasRole('produksi', 'viewer'))<a href="{{ route('customers.show', $c->customer) }}" class="underline underline-offset-2">{{ $c->customer->name }}</a>@else{{ $c->customer?->name ?? '–' }}@endif</div>
                         <div class="sheet-pre mt-1"><span>Size</span>{{ $c->dimension ?: '–' }}</div>
                     </td>
                     @foreach ($measures as [$k, $l])

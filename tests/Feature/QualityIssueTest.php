@@ -55,7 +55,10 @@ class QualityIssueTest extends TestCase
     {
         foreach (['karu', 'viewer'] as $role) {
             $this->actingAs($this->user($role))->get(route('dashboard.qir'))->assertOk()->assertDontSee(route('quality.quick'));
-            $this->actingAs($this->user($role))->get(route('quality.index'))->assertForbidden();
+            $this->get(route('quality.create'))->assertForbidden();
+            $role === 'viewer'
+                ? $this->get(route('quality.index'))->assertOk()->assertDontSee(route('quality.quick'))->assertDontSee('Import Excel</span>', false)
+                : $this->get(route('quality.index'))->assertForbidden();
             $this->actingAs($this->user($role))->post(route('quality.store'), $this->valid())->assertForbidden();
             $this->actingAs($this->user($role))->post(route('quality.import'))->assertForbidden();
         }
@@ -139,10 +142,12 @@ class QualityIssueTest extends TestCase
         $this->get(route('quality.index'))->assertOk()->assertSee($info->attachments[0]->url());
         $this->get(route('dashboard.qir'))->assertOk()->assertSee($info->attachments[0]->url());
         $this->get(route('attachments.show', $a))->assertOk();
-        foreach (['karu', 'viewer'] as $role) {
-            $this->actingAs($this->user($role))->get(route('attachments.show', $a))->assertForbidden();
-            $this->get(route('dashboard.qir'))->assertOk()->assertDontSee($info->attachments[0]->url());
-        }
+        $this->actingAs($this->user('karu'))->get(route('attachments.show', $a))->assertForbidden();
+        $this->get(route('dashboard.qir'))->assertOk()->assertDontSee($info->attachments[0]->url());
+        // Viewer melihat foto kasus, tanpa tombol ubah
+        $this->actingAs($this->user('viewer'))->get(route('attachments.show', $a))->assertOk();
+        $this->get(route('dashboard.qir'))->assertOk()->assertSee($info->attachments[0]->url())->assertDontSee(route('quality.edit', $info));
+        $this->get(route('quality.index'))->assertOk()->assertSee($info->attachments[1]->url())->assertDontSee(route('quality.edit', $info));
 
         // foto yang dibuang di Edit ikut terhapus dari penyimpanan
         $this->actingAs($this->user('produksi'));

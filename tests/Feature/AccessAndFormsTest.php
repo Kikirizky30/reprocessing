@@ -54,9 +54,8 @@ class AccessAndFormsTest extends TestCase
     public function test_menus_follow_role(): void
     {
         $viewer = $this->makeUser('viewer');
-        $this->actingAs($viewer)->get('/imports')->assertForbidden();
-        $this->actingAs($viewer)->get('/forms/produksi')->assertForbidden();
-        $this->actingAs($viewer)->get('/employees')->assertForbidden();
+        $this->actingAs($viewer)->get('/imports/template')->assertForbidden();
+        $this->actingAs($viewer)->get('/employees/create')->assertForbidden();
 
         $produksi = $this->makeUser('produksi');
         $this->actingAs($produksi)->get('/forms/produksi')->assertOk();
@@ -76,7 +75,6 @@ class AccessAndFormsTest extends TestCase
         $this->actingAs($master)->get('/activity')->assertOk();
 
         // Monitoring Karu: halaman sendiri di menu Form karu, bukan di dashboard; karu ikut melihat
-        $this->actingAs($viewer)->get('/forms/monitoring')->assertForbidden();
         $this->actingAs($karu)->get('/forms/monitoring')->assertOk();
         $this->actingAs($karu)->getJson('/forms/monitoring/data')->assertOk();
         $this->actingAs($karu)->get('/')->assertOk();

@@ -11,6 +11,7 @@ use App\Models\QualityIssue;
 use App\Models\RepairReport;
 use App\Services\Export\SafeTextValueBinder;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\ServiceProvider;
 use PhpOffice\PhpSpreadsheet\Cell\Cell;
 
@@ -25,6 +26,9 @@ class AppServiceProvider extends ServiceProvider
     {
         // export Excel (PhpSpreadsheet): isian berawalan "=" ditulis sebagai teks, bukan rumus
         Cell::setValueBinder(new SafeTextValueBinder);
+
+        // @admin ... @endadmin: tombol & formulir pengubah data (Admin Master, Admin, Supervisor); Viewer hanya melihat halamannya
+        Blade::if('admin', fn (): bool => (bool) auth()->user()?->isAdmin());
 
         Relation::morphMap([
             'production_item' => ProductionFormItem::class,

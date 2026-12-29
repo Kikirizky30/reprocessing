@@ -120,6 +120,8 @@
         @if ($canEdit)
             {{-- export mengikuti filter yang sedang dipakai: schedule + actual isian karu (sheet DATA seperti template) --}}
             <a href="{{ route('schedules.export', request()->except('page')) }}" class="btn" title="Export schedule + actual input karu sesuai filter"><x-icon name="download" :size="16" />Export Excel</a>
+        @elseif (auth()->user()->role === 'viewer')
+            <a href="{{ route('schedules.imports') }}" class="btn"><x-icon name="history" :size="16" />Riwayat import</a>
         @endif
     </form>
 

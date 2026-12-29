@@ -11,7 +11,9 @@
 @endphp
 <x-layouts.app title="Data master · Pilihan form karu">
 <x-slot:actions>
+    @admin
     <button type="button" class="btn btn-primary" @click="$dispatch('master-add')"><x-icon name="plus" :size="16" /><span class="hidden sm:inline">Tambah pilihan</span></button>
+    @endadmin
 </x-slot:actions>
 <div class="space-y-4" x-data="masterForm(@js([
         'storeUrl' => route('master.options.store'),
@@ -82,12 +84,16 @@
                     </div>
                     <div class="flex gap-2">
                         @unless ($o->isSystem())
+                            @admin
                             <form method="POST" action="{{ route('master.options.toggle', $o) }}" class="flex-1"
                                   onsubmit="return confirm(@js(($o->is_active ? 'Nonaktifkan' : 'Aktifkan').' pilihan "'.$o->label.'"?'))">@csrf
                                 <button class="btn w-full">{{ $o->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
                             </form>
+                            @endadmin
                         @endunless
+                        @admin
                         <button type="button" class="btn flex-1" @click="openEdit(@js($record($o)))"><x-icon name="pencil" :size="15" />Edit</button>
+                        @endadmin
                     </div>
                 </div>
             @empty
@@ -117,12 +123,16 @@
                         <td class="num">{{ number_format($usage[$o->id] ?? 0, 0, ',', '.') }}×</td>
                         <td><span class="chip {{ $o->is_active ? 'chip-ok' : 'chip-crit' }}">{{ $o->is_active ? 'Aktif' : 'Nonaktif' }}</span></td>
                         <td class="text-right whitespace-nowrap">
+                            @admin
                             <button type="button" class="btn !h-8" @click="openEdit(@js($record($o)))"><x-icon name="pencil" :size="14" />Edit</button>
+                            @endadmin
                             @unless ($o->isSystem())
+                                @admin
                                 <form method="POST" action="{{ route('master.options.toggle', $o) }}" class="inline"
                                       onsubmit="return confirm(@js(($o->is_active ? 'Nonaktifkan' : 'Aktifkan').' pilihan "'.$o->label.'"?'))">@csrf
                                     <button class="btn !h-8"><x-icon name="power" :size="14" />{{ $o->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
                                 </form>
+                                @endadmin
                             @endunless
                         </td>
                     </tr>
@@ -134,6 +144,7 @@
         </div>
     </div>
 
+    @admin
     <x-master-modal subject="pilihan" :title="$groupLabel.' · '.FormOption::FORMS[$formKey]['label']">
         <label class="block"><span class="label">Label di form *</span>
             <input class="input w-full" x-model="f.label" maxlength="120" :disabled="!!record?.system" placeholder="mis. Ganti blade" autocomplete="off" :class="err('label') && 'is-invalid'">
@@ -171,5 +182,6 @@
             <span class="field-hint">Angka kecil tampil lebih dulu. Kosongkan saat menambah agar masuk paling bawah.</span>
         </label>
     </x-master-modal>
+    @endadmin
 </div>
 </x-layouts.app>

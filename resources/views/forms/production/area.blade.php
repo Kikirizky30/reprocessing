@@ -1,7 +1,7 @@
 <x-layouts.app title="Form Rekapan">
 @php
     // Kolom riwayat input (diinput / terakhir diedit) hanya untuk Supervisor & Admin.
-    $isAdmin = auth()->user()->role !== 'karu';
+    $isAdmin = auth()->user()->hasRole('viewer'); // Viewer ikut melihat siapa yang menginput & mengedit
     $n = fn ($v) => number_format((float) $v, 0, ',', '.');
     $carry = array_filter(request()->only(['shift', 'user_id', 'machine_id', 'dt']), fn ($v) => $v !== null && $v !== '');
     $areaName = $area?->name ?? 'Semua area';

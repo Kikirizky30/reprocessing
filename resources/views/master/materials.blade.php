@@ -1,6 +1,8 @@
 <x-layouts.app title="Data master · Material">
 <x-slot:actions>
+    @admin
     <button type="button" class="btn btn-primary" @click="$dispatch('master-add')"><x-icon name="plus" :size="16" /><span class="hidden sm:inline">Tambah material</span></button>
+    @endadmin
 </x-slot:actions>
 <div class="space-y-4" x-data="masterForm(@js([
         'storeUrl' => route('master.materials.store'),
@@ -42,7 +44,9 @@
                     <div class="text-[12.5px] mt-0.5" style="color:var(--ink-2)">{{ $m->size_label }}</div>
                     <div class="text-[12px]" style="color:var(--muted)">Dipakai {{ number_format($m->pro_count, 0, ',', '.') }} PRO</div>
                 </div>
+                @admin
                 <button type="button" class="btn !h-9 shrink-0" @click="openEdit(@js($record($m)))" aria-label="Edit {{ $m->code }}"><x-icon name="pencil" :size="15" /></button>
+                @endadmin
             </div>
         @empty
             <div class="card card-pad text-center" style="color:var(--muted)">Tidak ada material untuk pencarian ini.</div>
@@ -62,7 +66,7 @@
                         <td class="num">{{ $mm($m->thickness_mm) }}</td>
                         <td class="num">{{ $mm($m->length_mm) }}</td>
                         <td class="num">{{ number_format($m->pro_count, 0, ',', '.') }} PRO</td>
-                        <td class="text-right"><button type="button" class="btn !h-8" @click="openEdit(@js($record($m)))"><x-icon name="pencil" :size="14" />Edit</button></td>
+                        <td class="text-right">@admin <button type="button" class="btn !h-8" @click="openEdit(@js($record($m)))"><x-icon name="pencil" :size="14" />Edit</button> @endadmin</td>
                     </tr>
                 @empty
                     <tr><td colspan="6" class="text-center py-8" style="color:var(--muted)">Tidak ada material untuk pencarian ini.</td></tr>
@@ -74,6 +78,7 @@
 
     {{ $materials->links() }}
 
+    @admin
     <x-master-modal subject="material" title="Ukuran dipakai untuk menampilkan size di detail customer & form rekapan.">
         <label class="block"><span class="label">Kode material *</span>
             <input class="input w-full uppercase master-code" x-model="f.code" :disabled="mode === 'edit'" placeholder="mis. X1B13AIA0100+08620" maxlength="40" autocomplete="off"
@@ -94,5 +99,6 @@
             @endforeach
         </div>
     </x-master-modal>
+    @endadmin
 </div>
 </x-layouts.app>

@@ -1,6 +1,8 @@
 <x-layouts.app title="Data master · Mesin">
 <x-slot:actions>
+    @admin
     <button type="button" class="btn btn-primary" @click="$dispatch('master-add')"><x-icon name="plus" :size="16" /><span class="hidden sm:inline">Tambah mesin</span></button>
+    @endadmin
 </x-slot:actions>
 <div class="space-y-4" x-data="masterForm(@js([
         'storeUrl' => route('master.machines.store'),
@@ -66,11 +68,15 @@
                 </div>
                 <div class="text-[12.5px]" style="color:var(--ink-2)">{{ $formLabel($m) }} · {{ $u ? 'Data terakhir '.\Carbon\Carbon::parse($u->last_date)->format('d/m/Y') : 'Belum ada data produksi' }}</div>
                 <div class="flex gap-2">
+                    @admin
                     <form method="POST" action="{{ route('master.machines.toggle', $m) }}" class="flex-1"
                           onsubmit="return confirm('{{ $m->is_active ? 'Nonaktifkan' : 'Aktifkan' }} mesin {{ $m->code }}?')">@csrf
                         <button class="btn w-full">{{ $m->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
                     </form>
+                    @endadmin
+                    @admin
                     <button type="button" class="btn flex-1" @click="openEdit(@js($record($m)))"><x-icon name="pencil" :size="15" />Edit</button>
+                    @endadmin
                 </div>
             </div>
         @empty
@@ -96,11 +102,15 @@
                         <td class="text-[12.5px]" style="color:var(--ink-2)">{{ $u ? $u->days.' hari · terakhir '.\Carbon\Carbon::parse($u->last_date)->format('d/m/Y') : 'Belum ada' }}</td>
                         <td><span class="chip {{ $m->is_active ? 'chip-ok' : 'chip-crit' }}">{{ $m->is_active ? 'Aktif' : 'Nonaktif' }}</span></td>
                         <td class="text-right whitespace-nowrap">
+                            @admin
                             <button type="button" class="btn !h-8" @click="openEdit(@js($record($m)))"><x-icon name="pencil" :size="14" />Edit</button>
+                            @endadmin
+                            @admin
                             <form method="POST" action="{{ route('master.machines.toggle', $m) }}" class="inline"
                                   onsubmit="return confirm('{{ $m->is_active ? 'Nonaktifkan' : 'Aktifkan' }} mesin {{ $m->code }}?')">@csrf
                                 <button class="btn !h-8" title="{{ $m->is_active ? 'Sembunyikan dari pilihan form baru' : 'Tampilkan lagi di pilihan form' }}"><x-icon name="power" :size="14" />{{ $m->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
                             </form>
+                            @endadmin
                         </td>
                     </tr>
                 @empty
@@ -111,6 +121,7 @@
         </div>
     </div>
 
+    @admin
     <x-master-modal subject="mesin" title="Mesin muncul di form karu, schedule & template import sesuai areanya.">
         <label class="block"><span class="label">Kode mesin *</span>
             <input class="input w-full uppercase master-code" x-model="f.code" :disabled="mode === 'edit'" placeholder="mis. CUTP-513" maxlength="30" autocomplete="off"
@@ -145,5 +156,6 @@
             <span class="field-err" x-text="err('operator_count')"></span>
         </label>
     </x-master-modal>
+    @endadmin
 </div>
 </x-layouts.app>

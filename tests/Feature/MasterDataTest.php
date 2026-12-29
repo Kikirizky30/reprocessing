@@ -35,7 +35,9 @@ class MasterDataTest extends TestCase
         foreach (['warehouse', 'karu', 'viewer'] as $role) {
             $user = $this->user($role);
             foreach ($pages as $page) {
-                $this->actingAs($user)->get(route($page))->assertForbidden();
+                $role === 'viewer' // Viewer melihat semua halaman, tanpa tombol pengubah
+                    ? $this->actingAs($user)->get(route($page))->assertOk()->assertDontSee("dispatch('master-add')", false)->assertDontSee('openEdit(')
+                    : $this->actingAs($user)->get(route($page))->assertForbidden();
             }
             $this->actingAs($user)->postJson(route('master.machines.store'), ['code' => 'CUTP-599', 'operator_count' => 1])->assertForbidden();
             $this->actingAs($user)->putJson(route('master.customers.update', $customer), ['name' => 'X'])->assertForbidden();

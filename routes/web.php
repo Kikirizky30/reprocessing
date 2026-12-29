@@ -51,7 +51,7 @@ Route::middleware(['auth', 'role'])->group(function () {
     Route::get('/dashboard/downtime-type', [DashboardController::class, 'downtimeType'])->name('dashboard.downtime-type');
     Route::get('/dashboard/downtime-top', [DashboardController::class, 'downtimeTop'])->name('dashboard.downtime-top');
     Route::get('/dashboard/trend', [DashboardController::class, 'trend'])->name('dashboard.trend');
-    Route::get('/dashboard/kpi', [DashboardController::class, 'kpi'])->middleware('role:produksi')->name('dashboard.kpi');
+    Route::get('/dashboard/kpi', [DashboardController::class, 'kpi'])->middleware('role:produksi,viewer')->name('dashboard.kpi');
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::put('/profile/theme', [ProfileController::class, 'theme'])->name('profile.theme');
@@ -63,25 +63,18 @@ Route::middleware(['auth', 'role'])->group(function () {
 
     // Supervisor: import, export, tabel data
     Route::middleware('role:produksi')->group(function () {
-        Route::get('/imports', [ImportController::class, 'index'])->name('imports.index');
         Route::get('/imports/template', [ImportController::class, 'template'])->name('imports.template');
         Route::post('/imports/delete-group', [ImportController::class, 'destroyGroup'])->name('imports.destroy-group');
         Route::post('/imports', [ImportController::class, 'store'])->name('imports.store');
-        Route::get('/imports/{import}', [ImportController::class, 'show'])->name('imports.show');
         Route::post('/imports/{import}/commit', [ImportController::class, 'commit'])->name('imports.commit');
         Route::post('/imports/{import}/cancel', [ImportController::class, 'cancel'])->name('imports.cancel');
         Route::post('/imports/{import}/rollback', [ImportController::class, 'rollback'])->name('imports.rollback');
 
-        Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
         Route::get('/reports/export', [ReportController::class, 'export'])->name('reports.export');
-        Route::get('/reports/{report}', [ReportController::class, 'show'])->name('reports.show');
-        Route::get('/orders/{orderNo}', [OrderController::class, 'show'])->name('orders.show');
-        Route::get('/customers/{customer}', [CustomerController::class, 'show'])->name('customers.show');
     });
 
     // Quality Issue (claim & QIR customer): dashboard untuk semua role, input / import hanya Supervisor & Admin Master
     Route::middleware('role:produksi')->prefix('quality-issue')->name('quality.')->group(function () {
-        Route::get('/', [QualityIssueController::class, 'index'])->name('index');
         Route::get('/create', [QualityIssueController::class, 'create'])->name('create');
         Route::get('/info', [QualityIssueController::class, 'quick'])->name('quick');
         Route::post('/info', [QualityIssueController::class, 'storeQuick'])->name('quick.store');
@@ -97,7 +90,7 @@ Route::middleware(['auth', 'role'])->group(function () {
     // Permintaan bahan baku: Karu memanggil, menekan Selesai & membatalkan; Warehouse (alarm) menekan Mulai; Supervisor hanya melihat
     Route::prefix('permintaan-bahan')->name('material.')->group(function () {
         Route::post('/{call}/mulai', [MaterialRequestController::class, 'start'])->middleware('role:warehouse')->name('start');
-        Route::middleware('role:karu,produksi,warehouse')->group(function () {
+        Route::middleware('role:karu,produksi,warehouse,viewer')->group(function () {
             Route::get('/', [MaterialRequestController::class, 'index'])->name('index');
             Route::get('/data', [MaterialRequestController::class, 'data'])->name('data');
             Route::get('/{call}/cetak', [MaterialRequestController::class, 'print'])->name('print');
@@ -117,14 +110,13 @@ Route::middleware(['auth', 'role'])->group(function () {
     });
 
     // Schedule produksi: dipantau Supervisor & Karu (karu juga mencari PRO di form); import / tambah / edit / hapus hanya Supervisor & Admin Master
-    Route::middleware('role:karu,produksi')->group(function () {
+    Route::middleware('role:karu,produksi,viewer')->group(function () {
         Route::get('/schedules', [ScheduleController::class, 'index'])->name('schedules.index');
         Route::get('/schedules/search', [ScheduleController::class, 'search'])->name('schedules.search');
     });
     Route::middleware('role:produksi')->group(function () {
         Route::get('/schedules/export', [ScheduleController::class, 'export'])->name('schedules.export');
         Route::post('/schedules/import', [ScheduleController::class, 'import'])->name('schedules.import');
-        Route::get('/schedules/imports', [ScheduleController::class, 'imports'])->name('schedules.imports');
         Route::get('/schedules/imports/{scheduleImport}/file', [ScheduleController::class, 'importFile'])->name('schedules.imports.file');
         Route::post('/schedules', [ScheduleController::class, 'store'])->name('schedules.store');
         Route::post('/schedules/status', [ScheduleController::class, 'status'])->name('schedules.status');
@@ -132,8 +124,8 @@ Route::middleware(['auth', 'role'])->group(function () {
         Route::delete('/schedules/{schedule}', [ScheduleController::class, 'destroy'])->name('schedules.destroy');
     });
 
-    // Monitoring Karu (pindahan dari dashboard): Supervisor & Admin Master; Karu ikut melihat (tanpa export)
-    Route::middleware('role:karu,produksi')->group(function () {
+    // Monitoring Karu (pindahan dari dashboard): Supervisor & Admin Master; Karu & Viewer ikut melihat (tanpa export)
+    Route::middleware('role:karu,produksi,viewer')->group(function () {
         Route::get('/forms/monitoring', [DashboardController::class, 'karu'])->name('forms.monitoring');
         Route::get('/forms/monitoring/data', [DashboardController::class, 'karuData'])->name('forms.monitoring.data');
     });
@@ -153,8 +145,8 @@ Route::middleware(['auth', 'role'])->group(function () {
         Route::get('/forms/verifikasi-packing/{form}/export', [PackingVerificationController::class, 'export'])->name('forms.packing-verification.export')->withTrashed();
     });
 
-    // Form Karu: Karu mengisi; Supervisor melihat
-    Route::middleware('role:karu,produksi')->group(function () {
+    // Form Karu: Karu mengisi; Supervisor melihat; Viewer hanya melihat (tanpa isi / edit / hapus / export)
+    Route::middleware('role:karu,produksi,viewer')->group(function () {
         Route::get('/forms/produksi', [ProductionFormController::class, 'index'])->name('forms.production.index');
         Route::get('/forms/produksi/hari/{date}', [ProductionFormController::class, 'day'])->name('forms.production.day');
         Route::get('/forms/produksi/hari/{date}/{area}', [ProductionFormController::class, 'area'])->name('forms.production.area');
@@ -207,7 +199,7 @@ Route::middleware(['auth', 'role'])->group(function () {
 
         Route::post('/attachments', [AttachmentController::class, 'store'])->name('attachments.store');
     });
-    Route::middleware('role:karu,produksi')->group(function () {
+    Route::middleware('role:karu,produksi,viewer')->group(function () {
         Route::get('/forms/produksi/{form}', [ProductionFormController::class, 'show'])->name('forms.production.show')->withTrashed();
         Route::get('/forms/evaluasi/{form}', [EvaluationFormController::class, 'show'])->name('forms.evaluation.show')->withTrashed();
         Route::get('/forms/packing/form/{form}', [PackingFormController::class, 'show'])->name('forms.packing.show')->withTrashed();
@@ -223,7 +215,6 @@ Route::middleware(['auth', 'role'])->group(function () {
 
     // Admin Master, Admin & Supervisor
     Route::middleware('role:administrator')->group(function () {
-        Route::get('/employees', [EmployeeController::class, 'index'])->name('employees.index');
         Route::get('/employees/create', [EmployeeController::class, 'create'])->name('employees.create');
         Route::post('/employees', [EmployeeController::class, 'store'])->name('employees.store');
         Route::get('/employees/{employee}/edit', [EmployeeController::class, 'edit'])->name('employees.edit')->withTrashed();
@@ -232,36 +223,52 @@ Route::middleware(['auth', 'role'])->group(function () {
         Route::post('/employees/{employee}/toggle-active', [EmployeeController::class, 'toggleActive'])->name('employees.toggle-active');
         Route::post('/employees/{employee}/restore', [EmployeeController::class, 'restore'])->name('employees.restore')->withTrashed();
 
-        Route::get('/activity', [ActivityLogController::class, 'index'])->name('activity.index');
-
         // Data master: tambah & ubah, aktif / nonaktif. Sengaja tanpa route hapus (data master dipakai transaksi lama).
         Route::prefix('master')->name('master.')->group(function () {
-            Route::get('/mesin', [MasterMachineController::class, 'index'])->name('machines.index');
             Route::post('/mesin', [MasterMachineController::class, 'store'])->name('machines.store');
             Route::put('/mesin/{machine}', [MasterMachineController::class, 'update'])->name('machines.update');
             Route::post('/mesin/{machine}/toggle', [MasterMachineController::class, 'toggle'])->name('machines.toggle');
 
-            Route::get('/material', [MasterMaterialController::class, 'index'])->name('materials.index');
             Route::post('/material', [MasterMaterialController::class, 'store'])->name('materials.store');
             Route::put('/material/{material}', [MasterMaterialController::class, 'update'])->name('materials.update');
 
-            Route::get('/customer', [MasterCustomerController::class, 'index'])->name('customers.index');
             Route::post('/customer', [MasterCustomerController::class, 'store'])->name('customers.store');
             Route::put('/customer/{customer}', [MasterCustomerController::class, 'update'])->name('customers.update');
             Route::post('/customer/{customer}/toggle', [MasterCustomerController::class, 'toggle'])->name('customers.toggle');
 
-            Route::get('/operator', [MasterOperatorController::class, 'index'])->name('operators.index');
             Route::post('/operator', [MasterOperatorController::class, 'store'])->name('operators.store');
             Route::put('/operator/{operator}', [MasterOperatorController::class, 'update'])->name('operators.update');
             Route::post('/operator/{operator}/toggle', [MasterOperatorController::class, 'toggle'])->name('operators.toggle');
 
-            Route::get('/downtime', [MasterOptionController::class, 'downtimes'])->name('downtimes.index');
-            Route::get('/pilihan-form', [MasterOptionController::class, 'index'])->name('options.index');
             Route::post('/pilihan-form', [MasterOptionController::class, 'store'])->name('options.store');
             Route::put('/pilihan-form/{option}', [MasterOptionController::class, 'update'])->name('options.update');
             Route::post('/pilihan-form/{option}/toggle', [MasterOptionController::class, 'toggle'])->name('options.toggle');
         });
 
         Route::post('/imports/reset', [ImportController::class, 'reset'])->name('imports.reset');
+    });
+
+    // Halaman baca untuk Admin Master, Admin, Supervisor & Viewer. Viewer hanya melihat (tombol pengubah data dibungkus @admin, lihat juga EnsureRole).
+    // Ditulis paling akhir supaya alamat tetap seperti /imports/template & /reports/export tidak tertangkap {import} / {report}.
+    Route::middleware('role:produksi,viewer')->group(function () {
+        Route::get('/imports', [ImportController::class, 'index'])->name('imports.index');
+        Route::get('/imports/{import}', [ImportController::class, 'show'])->name('imports.show');
+        Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
+        Route::get('/reports/{report}', [ReportController::class, 'show'])->name('reports.show');
+        Route::get('/orders/{orderNo}', [OrderController::class, 'show'])->name('orders.show');
+        Route::get('/customers/{customer}', [CustomerController::class, 'show'])->name('customers.show');
+        Route::get('/schedules/imports', [ScheduleController::class, 'imports'])->name('schedules.imports');
+        Route::get('/employees', [EmployeeController::class, 'index'])->name('employees.index');
+        Route::get('/activity', [ActivityLogController::class, 'index'])->name('activity.index');
+        Route::get('/quality-issue', [QualityIssueController::class, 'index'])->name('quality.index');
+
+        Route::prefix('master')->name('master.')->group(function () {
+            Route::get('/mesin', [MasterMachineController::class, 'index'])->name('machines.index');
+            Route::get('/material', [MasterMaterialController::class, 'index'])->name('materials.index');
+            Route::get('/customer', [MasterCustomerController::class, 'index'])->name('customers.index');
+            Route::get('/operator', [MasterOperatorController::class, 'index'])->name('operators.index');
+            Route::get('/downtime', [MasterOptionController::class, 'downtimes'])->name('downtimes.index');
+            Route::get('/pilihan-form', [MasterOptionController::class, 'index'])->name('options.index');
+        });
     });
 });

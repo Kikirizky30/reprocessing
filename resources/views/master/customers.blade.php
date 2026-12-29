@@ -1,6 +1,8 @@
 <x-layouts.app title="Data master · Customer">
 <x-slot:actions>
+    @admin
     <button type="button" class="btn btn-primary" @click="$dispatch('master-add')"><x-icon name="plus" :size="16" /><span class="hidden sm:inline">Tambah customer</span></button>
+    @endadmin
 </x-slot:actions>
 <div class="space-y-4" x-data="masterForm(@js([
         'storeUrl' => route('master.customers.store'),
@@ -52,11 +54,15 @@
                     <span class="chip {{ $c->is_active ? 'chip-ok' : 'chip-crit' }} shrink-0">{{ $c->is_active ? 'Aktif' : 'Nonaktif' }}</span>
                 </div>
                 <div class="flex gap-2">
+                    @admin
                     <form method="POST" action="{{ route('master.customers.toggle', $c) }}" class="flex-1"
                           onsubmit="return confirm(@js(($c->is_active ? 'Nonaktifkan' : 'Aktifkan').' customer '.$c->name.'?'))">@csrf
                         <button class="btn w-full">{{ $c->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
                     </form>
+                    @endadmin
+                    @admin
                     <button type="button" class="btn flex-1" @click="openEdit(@js($record($c)))"><x-icon name="pencil" :size="15" />Edit</button>
+                    @endadmin
                 </div>
             </div>
         @empty
@@ -83,11 +89,15 @@
                         <td class="num">{{ number_format($c->schedule_count, 0, ',', '.') }}</td>
                         <td><span class="chip {{ $c->is_active ? 'chip-ok' : 'chip-crit' }}">{{ $c->is_active ? 'Aktif' : 'Nonaktif' }}</span></td>
                         <td class="text-right whitespace-nowrap">
+                            @admin
                             <button type="button" class="btn !h-8" @click="openEdit(@js($record($c)))"><x-icon name="pencil" :size="14" />Edit</button>
+                            @endadmin
+                            @admin
                             <form method="POST" action="{{ route('master.customers.toggle', $c) }}" class="inline"
                                   onsubmit="return confirm(@js(($c->is_active ? 'Nonaktifkan' : 'Aktifkan').' customer '.$c->name.'?'))">@csrf
                                 <button class="btn !h-8"><x-icon name="power" :size="14" />{{ $c->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
                             </form>
+                            @endadmin
                         </td>
                     </tr>
                 @empty
@@ -100,6 +110,7 @@
 
     {{ $customers->links() }}
 
+    @admin
     <x-master-modal subject="customer" title="Customer aktif muncul di pilihan customer form karu & schedule.">
         <label class="block"><span class="label">Nama customer *</span>
             <input class="input w-full uppercase" x-model="f.name" maxlength="150" placeholder="mis. RINNAI INDONESIA" autocomplete="off" :class="err('name') && 'is-invalid'">
@@ -111,5 +122,6 @@
             <span>Ganti nama hanya untuk membetulkan ejaan: semua PRO, schedule & form lama ikut tampil dengan nama baru. Import Excel berikutnya yang masih memakai nama lama akan membuat customer baru.</span>
         </div>
     </x-master-modal>
+    @endadmin
 </div>
 </x-layouts.app>

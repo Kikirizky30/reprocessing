@@ -1,9 +1,11 @@
 <x-layouts.app title="Karyawan & Akun">
     <x-slot:actions>
+        @admin
         <a href="{{ route('employees.create') }}" class="btn btn-primary"><x-icon name="plus" :size="16" /><span class="hidden sm:inline">Tambah karyawan</span></a>
+        @endadmin
     </x-slot:actions>
 <div class="space-y-4">
-    @if ($inactiveSubstitutes)
+    @if ($inactiveSubstitutes && auth()->user()->isAdmin())
         <a href="{{ route('employees.index', ['status' => 'nonaktif', 'role' => 'karu']) }}" class="alert alert-info text-[13.5px] flex items-center gap-2">
             <x-icon name="info" :size="16" /><span><b>{{ $inactiveSubstitutes }} akun karu pengganti</b> masih nonaktif. Tekan <b>Aktifkan</b> saat dia bertugas.</span>
         </a>
@@ -57,7 +59,9 @@
                     </div>
                 @endif
                 <div class="flex gap-2">
-                    @if (! $manage)
+                    @if (auth()->user()->role === 'viewer')
+                        {{-- hanya melihat --}}
+                    @elseif (! $manage)
                         <span class="text-[12.5px]" style="color:var(--muted)">Hanya bisa diubah Admin Master</span>
                     @elseif ($e->trashed())
                         <form method="POST" action="{{ route('employees.restore', $e) }}" class="flex-1">@csrf<button class="btn w-full">Pulihkan</button></form>
@@ -97,7 +101,9 @@
                         </td>
                         <td style="color:var(--muted)">{{ $u?->last_login_at?->format('d/m/Y H:i') ?? '–' }}</td>
                         <td class="num">
-                            @if (! $manage)
+                            @if (auth()->user()->role === 'viewer')
+                        {{-- hanya melihat --}}
+                    @elseif (! $manage)
                                 <span class="text-[12px]" style="color:var(--muted)">Hanya Admin Master</span>
                             @elseif ($e->trashed())
                                 <form method="POST" action="{{ route('employees.restore', $e) }}">@csrf<button class="btn !h-8">Pulihkan</button></form>

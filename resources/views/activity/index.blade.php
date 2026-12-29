@@ -28,7 +28,7 @@
                 <thead><tr><th>Waktu</th><th>Pengguna</th><th>Aksi</th><th>Data</th><th>Perubahan</th></tr></thead>
                 <tbody>
                 @forelse ($logs as $log)
-                    @php $rows = $log->changeRows(); $url = $log->subjectUrl(); @endphp
+                    @php $rows = $log->changeRows(); $url = $log->subject_type === 'employee' && ! auth()->user()->isAdmin() ? null : $log->subjectUrl(); @endphp
                     <tr x-data="{ more: false }" class="align-top">
                         <td style="color:var(--ink-2)">{{ $log->created_at->format('d/m/Y H:i:s') }}</td>
                         <td><x-user-link :employee="$log->employee_id" :name="$log->user_name" :sub="$log->roleLabel().($log->user_position ? ' · '.$log->user_position : '')" /></td>

@@ -16,7 +16,7 @@
                 <tr>
                     <td class="whitespace-nowrap">{{ $i->created_at->format('d/m/Y H:i') }}</td>
                     <td class="max-w-[280px]">
-                        @if ($i->file_path)
+                        @if ($i->file_path && auth()->user()->isAdmin())
                             <a href="{{ route('schedules.imports.file', $i) }}" class="inline-flex items-center gap-1 underline underline-offset-2 truncate max-w-full" title="Unduh {{ $i->file_name }}">
                                 <x-icon name="download" :size="14" /><span class="truncate">{{ $i->file_name }}</span>
                             </a>

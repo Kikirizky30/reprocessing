@@ -119,7 +119,7 @@
         </div>
     @endforeach
 
-    @if (auth()->user()->role !== 'karu')
+    @if (auth()->user()->hasRole('viewer'))
 
         @include('forms._history')
 

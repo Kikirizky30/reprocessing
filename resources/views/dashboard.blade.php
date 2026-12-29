@@ -9,12 +9,12 @@
         'topEndpoint' => route('dashboard.downtime-top'),
         'perfProcesses' => $perfProcesses,
         'trendEndpoint' => route('dashboard.trend'),
-        'kpiEndpoint' => auth()->user()->hasRole('produksi') ? route('dashboard.kpi') : null,
+        'kpiEndpoint' => auth()->user()->hasRole('produksi', 'viewer') ? route('dashboard.kpi') : null,
         'karus' => $karus,
         'processes' => $processes,
         'areas' => $areas,
-        'canOpenForms' => auth()->user()->hasRole('karu', 'produksi'),
-        'customerUrl' => auth()->user()->hasRole('produksi') ? route('customers.show', '__ID__') : null,
+        'canOpenForms' => auth()->user()->hasRole('karu', 'produksi', 'viewer'),
+        'customerUrl' => auth()->user()->hasRole('produksi', 'viewer') ? route('customers.show', '__ID__') : null,
         'machines' => $machines,
         'minDate' => $range->min ?? null,
         'maxDate' => $range->max ?? null,
@@ -371,7 +371,7 @@
 
     @include('dashboard._downtime_detail', ['anchor' => 'machine', 's' => 'dm'])
 
-    @if (auth()->user()->hasRole('produksi'))
+    @if (auth()->user()->hasRole('produksi', 'viewer'))
         @include('dashboard._kpi_repro')
     @endif
     @else

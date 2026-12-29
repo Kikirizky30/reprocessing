@@ -45,7 +45,7 @@
     </div>
 
     <div class="max-w-4xl space-y-4">
-        @if (auth()->user()->role !== 'karu')
+        @if (auth()->user()->hasRole('viewer'))
             @include('forms._history')
         @endif
         <a href="{{ $backUrl }}" class="btn"><x-icon name="arrow-left" :size="16" />Kembali</a>

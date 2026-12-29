@@ -5,9 +5,12 @@
 <x-layouts.app title="Input Quality Issue">
 <x-slot:actions>
     <a href="{{ route('dashboard.qir') }}" class="btn"><x-icon name="layout-dashboard" :size="16" /><span class="hidden sm:inline">Dashboard</span></a>
+    @admin
     <a href="{{ route('quality.quick') }}" class="btn btn-primary"><x-icon name="plus" :size="16" /><span class="hidden sm:inline">Input manual</span></a>
+    @endadmin
 </x-slot:actions>
 <div class="space-y-4">
+    @admin
     <form method="POST" action="{{ route('quality.import') }}" enctype="multipart/form-data" class="card card-pad grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center"
           x-data="{ name: '', busy: false }" @submit="busy = true">
         @csrf
@@ -23,6 +26,7 @@
             <x-icon name="upload" :size="16" /><span x-show="!busy">Import Excel</span><span x-show="busy" x-cloak>Membaca file…</span>
         </button>
     </form>
+    @endadmin
 
     <form method="GET" class="card card-pad !py-3 grid grid-cols-2 sm:flex sm:flex-wrap sm:items-end gap-2.5">
         <label class="block col-span-2 sm:flex-1 sm:min-w-[220px]"><span class="label">Cari</span>
@@ -71,13 +75,15 @@
                         <td class="num">{{ $n($i->qty_claim) }}</td>
                         <td class="num">{{ $n($i->qty_ng) }}</td>
                         <td><span class="chip {{ $i->statusChip() }}">{{ \App\Models\QualityIssue::ALL_STATUSES[$i->status] ?? $i->status }}</span>
-                            @if ($same = $i->possibleMatch())<div class="mt-1 text-[12px]" style="color:var(--muted)">Ukuran sama dengan <a class="underline" href="{{ route('quality.edit', $same) }}">{{ $same->claim_no ? 'claim '.$same->claim_no : $same->customer_name }}</a> ({{ $same->customer_name }}).
+                            @if (auth()->user()->isAdmin() && $same = $i->possibleMatch())<div class="mt-1 text-[12px]" style="color:var(--muted)">Ukuran sama dengan <a class="underline" href="{{ route('quality.edit', $same) }}">{{ $same->claim_no ? 'claim '.$same->claim_no : $same->customer_name }}</a> ({{ $same->customer_name }}).
                                 <form method="POST" action="{{ route('quality.merge', $i) }}" class="inline" onsubmit="return confirm(@js('Gabungkan ke '.$same->auditLabel().'? Foto, catatan & isian label dipindah, lalu info awal ini dihapus.'))">@csrf<button class="underline">Gabungkan bila kasusnya sama</button></form></div>@endif</td>
                         <td class="text-right">
+                            @admin
                             <a href="{{ route('quality.edit', $i) }}" class="btn !h-8"><x-icon name="pencil" :size="14" />Edit</a>
                             <form method="POST" action="{{ route('quality.destroy', $i) }}" class="inline" onsubmit="return confirm(@js('Hapus '.$i->auditLabel().($i->attachments->isNotEmpty() ? ' beserta fotonya' : '').'?'))">@csrf @method('DELETE')
                                 <button class="btn btn-danger !h-8" aria-label="Hapus {{ $i->auditLabel() }}"><x-icon name="trash-2" :size="14" /></button>
                             </form>
+                            @endadmin
                         </td>
                     </tr>
                 @empty

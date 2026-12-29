@@ -1,6 +1,7 @@
 @php
     $monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
     $canInput = auth()->user()->hasRole('produksi');
+    $canSee = auth()->user()->hasRole('produksi', 'viewer'); // foto & daftar lengkap; Viewer hanya melihat
     $year = $data['year'];
     $prevYear = $year - 1;
     $scope = $data['month'] ? $monthNames[$data['month'] - 1] : implode(' – ', array_unique([$monthNames[$data['from'] - 1], $monthNames[$data['through'] - 1]]));
@@ -42,10 +43,10 @@
         </div>
         <div class="overflow-x-auto">
             <table class="tbl">
-                <thead><tr><th>Tanggal</th><th>Customer</th><th>Problem</th>@if ($canInput)<th>Foto</th>@endif<th>Ukuran</th><th class="num">Qty temuan</th></tr></thead>
+                <thead><tr><th>Tanggal</th><th>Customer</th><th>Problem</th>@if ($canSee)<th>Foto</th>@endif<th>Ukuran</th><th class="num">Qty temuan</th></tr></thead>
                 <tbody>
                 @foreach ($info->take(5) as $i)
-                    <tr><td>{{ $i->claim_date->format('d/m/Y') }}</td><td class="font-medium">{{ $i->customer_name }}</td><td>{{ $i->defect }}</td>@if ($canInput)<td>@include('quality._photo_cell', ['issue' => $i])</td>@endif<td>{{ $i->sizeText() }}</td><td class="num">{{ $n($i->qty_claim) }}</td></tr>
+                    <tr><td>{{ $i->claim_date->format('d/m/Y') }}</td><td class="font-medium">{{ $i->customer_name }}</td><td>{{ $i->defect }}</td>@if ($canSee)<td>@include('quality._photo_cell', ['issue' => $i])</td>@endif<td>{{ $i->sizeText() }}</td><td class="num">{{ $n($i->qty_claim) }}</td></tr>
                 @endforeach
                 </tbody>
             </table>
@@ -115,11 +116,11 @@
     <div class="card overflow-hidden">
         <div class="card-pad flex items-center justify-between gap-3">
             <div class="card-title">Kasus terbaru</div>
-            @if ($canInput)<a href="{{ route('quality.index') }}" class="btn !h-8">Lihat semua data</a>@endif
+            @if ($canSee)<a href="{{ route('quality.index') }}" class="btn !h-8">Lihat semua data</a>@endif
         </div>
         <div class="overflow-x-auto">
             <table class="tbl">
-                <thead><tr><th>Tanggal</th><th>No. claim</th><th>Customer</th><th>Ukuran</th><th>Defect</th>@if ($canInput)<th>Foto</th>@endif<th>Mesin</th><th class="num">Qty claim</th><th>Status</th></tr></thead>
+                <thead><tr><th>Tanggal</th><th>No. claim</th><th>Customer</th><th>Ukuran</th><th>Defect</th>@if ($canSee)<th>Foto</th>@endif<th>Mesin</th><th class="num">Qty claim</th><th>Status</th></tr></thead>
                 <tbody>
                 @foreach ($latest as $i)
                     <tr>
@@ -128,7 +129,7 @@
                         <td class="font-medium">{{ $i->customer_name }}</td>
                         <td>{{ $i->sizeText() }}</td>
                         <td>{{ $i->defect }}</td>
-                        @if ($canInput)<td>@include('quality._photo_cell', ['issue' => $i])</td>@endif
+                        @if ($canSee)<td>@include('quality._photo_cell', ['issue' => $i])</td>@endif
                         <td>{{ $i->machine ?? '–' }}</td>
                         <td class="num">{{ $n($i->qty_claim) }}</td>
                         <td><span class="chip {{ $i->statusChip() }}">{{ \App\Models\QualityIssue::STATUSES[$i->status] ?? $i->status }}</span></td>

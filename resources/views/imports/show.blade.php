@@ -26,7 +26,7 @@
     @if ($batch->status === 'preview' && $batch->rows_valid > 0)
         <div class="card card-pad flex flex-wrap items-center gap-3" style="{{ $locked ? 'border-color:var(--st-crit)' : '' }}">
             <div class="flex-1 min-w-[240px] text-[13.5px]">
-                @if ($locked)
+                @if ($locked && auth()->user()->isAdmin())
                     <b style="color:var(--st-crit)">Tidak bisa disimpan oleh akun Anda.</b>
                     <span>Data {{ implode(', ', $locked) }} sudah ada dan lebih lama dari {{ config('production.lock_days') }} hari, jadi penggantiannya perlu Admin atau Supervisor.</span>
                 @elseif ($isDaily)
@@ -38,19 +38,21 @@
                     {{ number_format($groups['sap']['existing'] ?? 0, 0, ',', '.') }} sudah ada (akan diperbarui).
                 @endif
             </div>
+            @admin
             <form method="POST" action="{{ route('imports.cancel', $batch) }}">@csrf<button class="btn">Batal</button></form>
             <form method="POST" action="{{ route('imports.commit', $batch) }}" x-data="{ busy: false }" @submit="busy = true">@csrf
                 <button class="btn btn-primary" @disabled($locked) :disabled="busy">
                     <span x-show="!busy">Simpan ke database</span><span x-show="busy" x-cloak>Menyimpan…</span>
                 </button>
             </form>
+            @endadmin
         </div>
     @elseif ($batch->status === 'done')
         <x-alert type="ok">Tersimpan {{ $batch->committed_at?->format('d/m/Y H:i') }}: {{ number_format($batch->rows_imported, 0, ',', '.') }} baris
             @if ($batch->rows_replaced) · {{ number_format($batch->rows_replaced, 0, ',', '.') }} baris lama diganti @endif.
             <a href="{{ route('dashboard') }}" class="underline underline-offset-2 ml-1">Lihat dashboard</a></x-alert>
 
-        @if ($rollback)
+        @if ($rollback && auth()->user()->isAdmin())
             {{-- batalkan import: hapus data import ini & pulihkan data lama yang digantikannya --}}
             <div class="card card-pad space-y-3" x-data="{ open: false }">
                 <div class="flex flex-wrap items-center gap-3">

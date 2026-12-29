@@ -26,10 +26,12 @@
         </div>
         <div class="flex-1 min-w-[180px]"><label class="label">Cari</label><input name="q" value="{{ request('q') }}" placeholder="No. order, material, customer" class="input w-full"></div>
         <button class="btn btn-primary">Terapkan</button>
+        @admin
         <a href="{{ route('reports.export', request()->query()) }}" class="btn">
             <x-icon name="download" :size="16" />
             Export Excel
         </a>
+        @endadmin
     </form>
 
     <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
@@ -44,7 +46,7 @@
         @endforeach
     </div>
 
-    @if ($from === $to && request()->filled('shift') && ! request()->hasAny(['area_id', 'machine_id', 'q']) && $totals->c > 0)
+    @if (auth()->user()->isAdmin() && $from === $to && request()->filled('shift') && ! request()->hasAny(['area_id', 'machine_id', 'q']) && $totals->c > 0)
         {{-- Hapus seluruh data satu tanggal + shift --}}
         <div class="card card-pad !py-3 flex flex-wrap items-center gap-3" x-data="{ open: false }">
             <div class="flex-1 min-w-[220px] text-[13px]" style="color:var(--ink-2)">

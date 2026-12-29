@@ -168,7 +168,7 @@ class DashboardController extends Controller
             'machines' => Machine::orderBy('code')->get(['id', 'code', 'type', 'area_id', 'building']),
             'buildings' => Machine::whereNotNull('building')->distinct()->orderBy('building')->pluck('building'),
             'processes' => $this->processOptions(),
-            'karus' => auth()->user()->hasRole('produksi')
+            'karus' => auth()->user()->hasRole('produksi', 'viewer')
                 ? User::where('role', 'karu')->orderBy('name')->get(['id', 'name', 'area_id'])
                 : collect(),
         ];

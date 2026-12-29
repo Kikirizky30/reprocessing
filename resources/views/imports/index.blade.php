@@ -1,5 +1,6 @@
 <x-layouts.app title="Import Data">
 <div class="grid grid-cols-1 xl:grid-cols-5 gap-4">
+    @admin
     {{-- Upload --}}
     <div class="xl:col-span-2 space-y-4">
         <div class="card card-pad">
@@ -108,9 +109,10 @@
             </div>
         @endif
     </div>
+    @endadmin
 
     {{-- Kalender kelengkapan --}}
-    <div class="xl:col-span-3 card card-pad">
+    <div class="{{ auth()->user()->isAdmin() ? 'xl:col-span-3' : 'xl:col-span-5' }} card card-pad">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
                 <div class="card-title">Kelengkapan data · {{ $month->translatedFormat('F Y') }}</div>

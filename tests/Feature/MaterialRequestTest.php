@@ -135,8 +135,12 @@ class MaterialRequestTest extends TestCase
         $this->post(route('material.done', $call))->assertForbidden();
         $this->post(route('material.cancel', $call))->assertForbidden();
         $this->post(route('material.store'), $this->payload())->assertForbidden();
-        $this->actingAs($this->user('viewer'))->get(route('material.index'))->assertForbidden();
-        $this->getJson(route('material.data'))->assertForbidden();
+        $this->actingAs($this->user('viewer'))->get(route('material.index'))->assertOk()
+            ->assertDontSee('$store.material.finish(r)', false)->assertDontSee('$store.material.begin(r)', false)->assertDontSee('Panggil warehouse');
+        $this->getJson(route('material.data'))->assertOk()->assertJsonCount(1, 'rows');
+        $this->post(route('material.done', $call))->assertForbidden();
+        $this->post(route('material.cancel', $call))->assertForbidden();
+        $this->post(route('material.store'), $this->payload())->assertForbidden();
         $this->assertSame('open', $call->refresh()->status);
     }
 
@@ -221,12 +225,11 @@ class MaterialRequestTest extends TestCase
         $this->actingAs($this->user('karu'))->post(route('material.store'), $this->payload());
         $call = MaterialRequest::sole();
         $this->postJson(route('material.done', $call), $this->used($call, 3))->assertOk();
-        foreach (['karu', 'warehouse', 'produksi'] as $role) {
+        foreach (['karu', 'warehouse', 'produksi', 'viewer'] as $role) {
             $this->actingAs($this->user($role))->get(route('material.print', $call))->assertOk()
                 ->assertSee('BON PERMINTAAN PIPA')->assertSee('500000451683')->assertSee('RINNAI INDONESIA')->assertSee('<span class="ring">II</span>', false)
                 ->assertSeeInOrder(['5260817 E0A', 'UAB0000A', '<td>40</td><td>20</td><td>1,5</td>', '<td>6440</td><td>20</td><td>17</td><td>3</td>', '5263115 E0A'], false);
         }
-        $this->actingAs($this->user('viewer'))->get(route('material.print', $call))->assertForbidden();
     }
 
     public function test_request_without_batches_from_before_the_bon_form_can_still_be_finished(): void

@@ -1,6 +1,8 @@
 <x-layouts.app title="Data master · Operator">
 <x-slot:actions>
+    @admin
     <button type="button" class="btn btn-primary" @click="$dispatch('master-add')"><x-icon name="plus" :size="16" /><span class="hidden sm:inline">Tambah operator</span></button>
+    @endadmin
 </x-slot:actions>
 <div class="space-y-4" x-data="masterForm(@js([
         'storeUrl' => route('master.operators.store'),
@@ -46,11 +48,15 @@
                     <span class="chip {{ $o->is_active ? 'chip-ok' : 'chip-crit' }} shrink-0">{{ $o->is_active ? 'Aktif' : 'Nonaktif' }}</span>
                 </div>
                 <div class="flex gap-2">
+                    @admin
                     <form method="POST" action="{{ route('master.operators.toggle', $o) }}" class="flex-1"
                           onsubmit="return confirm(@js(($o->is_active ? 'Nonaktifkan' : 'Aktifkan').' operator '.$o->name.'?'))">@csrf
                         <button class="btn w-full">{{ $o->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
                     </form>
+                    @endadmin
+                    @admin
                     <button type="button" class="btn flex-1" @click="openEdit(@js($record($o)))"><x-icon name="pencil" :size="15" />Edit</button>
+                    @endadmin
                 </div>
             </div>
         @empty
@@ -70,11 +76,15 @@
                         <td class="num">{{ number_format($used($o), 0, ',', '.') }} form</td>
                         <td><span class="chip {{ $o->is_active ? 'chip-ok' : 'chip-crit' }}">{{ $o->is_active ? 'Aktif' : 'Nonaktif' }}</span></td>
                         <td class="text-right whitespace-nowrap">
+                            @admin
                             <button type="button" class="btn !h-8" @click="openEdit(@js($record($o)))"><x-icon name="pencil" :size="14" />Edit</button>
+                            @endadmin
+                            @admin
                             <form method="POST" action="{{ route('master.operators.toggle', $o) }}" class="inline"
                                   onsubmit="return confirm(@js(($o->is_active ? 'Nonaktifkan' : 'Aktifkan').' operator '.$o->name.'?'))">@csrf
                                 <button class="btn !h-8"><x-icon name="power" :size="14" />{{ $o->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
                             </form>
+                            @endadmin
                         </td>
                     </tr>
                 @empty
@@ -87,6 +97,7 @@
 
     {{ $operators->links() }}
 
+    @admin
     <x-master-modal subject="operator" title="Operator aktif muncul sebagai pilihan Nama operator di form karu.">
         <label class="block"><span class="label">Nama operator *</span>
             <input class="input w-full" x-model="f.name" maxlength="100" placeholder="mis. Budi Santoso" autocomplete="off" :class="err('name') && 'is-invalid'">
@@ -97,5 +108,6 @@
             <span>Ganti nama hanya mengubah pilihan untuk form baru. Form lama tetap menyimpan nama operator seperti saat diisi.</span>
         </div>
     </x-master-modal>
+    @endadmin
 </div>
 </x-layouts.app>
