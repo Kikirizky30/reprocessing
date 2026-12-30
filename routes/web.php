@@ -256,6 +256,8 @@ Route::middleware(['auth', 'role'])->group(function () {
         Route::get('/reports/{report}', [ReportController::class, 'show'])->name('reports.show');
         Route::get('/orders/{orderNo}', [OrderController::class, 'show'])->name('orders.show');
         Route::get('/customers/{customer}', [CustomerController::class, 'show'])->name('customers.show');
+        Route::get('/dashboard/export/{page}', [DashboardController::class, 'export'])->whereIn('page', ['production', 'downtime'])->name('dashboard.export');
+        Route::get('/dashboard/performance/{process}/export', [PerformanceController::class, 'export'])->name('performance.export');
         Route::get('/schedules/export', [ScheduleController::class, 'export'])->name('schedules.export');
         Route::get('/schedules/imports', [ScheduleController::class, 'imports'])->name('schedules.imports');
         Route::get('/employees', [EmployeeController::class, 'index'])->name('employees.index');

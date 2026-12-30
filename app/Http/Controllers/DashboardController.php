@@ -7,6 +7,7 @@ use App\Models\Machine;
 use App\Models\QualityIssue;
 use App\Models\User;
 use App\Services\DashboardService;
+use App\Services\Export\DashboardExport;
 use App\Services\KpiReproService;
 use App\Services\MonitoringDailyService;
 use App\Services\PerformanceService;
@@ -16,6 +17,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DashboardController extends Controller
 {
@@ -64,6 +67,20 @@ class DashboardController extends Controller
     public function data(Request $request, DashboardService $service)
     {
         return response()->json($service->data($service->filters($request->all())));
+    }
+
+    /** Unduh isi dashboard Production / Downtime sesuai filter di layar: tabel + grafik Excel. */
+    public function export(Request $request, string $page, DashboardService $service, DashboardExport $export): StreamedResponse
+    {
+        $f = $service->filters($request->all());
+        $data = $service->data($f);
+        $book = $page === 'downtime' ? $export->downtime($data) : $export->production($data);
+
+        return response()->streamDownload(function () use ($book) {
+            $writer = IOFactory::createWriter($book, 'Xlsx');
+            $writer->setIncludeCharts(true);
+            $writer->save('php://output');
+        }, "dashboard-{$page}_{$f['from']}_{$f['to']}.xlsx", ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
 
     /** Rincian Set Up / Downtime saat batang atau donat diklik. */

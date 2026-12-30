@@ -38,6 +38,9 @@
                     </select>
                 </div>
                 <noscript><button class="btn">Terapkan</button></noscript>
+                @if (auth()->user()->hasRole('produksi', 'viewer'))
+                    <a href="{{ route('performance.export', array_filter(['process' => $process, 'year' => $year, 'month' => $data['month']])) }}" class="btn" title="Unduh halaman ini: tabel dan grafik Excel"><x-icon name="download" :size="16" />Export Excel</a>
+                @endif
             </form>
         </div>
         <div class="mt-2 text-[12px]" style="color:var(--muted)">

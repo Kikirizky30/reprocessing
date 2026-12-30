@@ -111,6 +111,9 @@
                 </div>
             </div>
             <button class="btn col-span-2 sm:col-span-1" @click="reset()" x-show="isFiltered()" x-cloak>Reset</button>
+            <template x-if="cfg.exportUrl">
+                <a :href="cfg.exportUrl + '?' + query()" class="btn col-span-2 sm:col-span-1" title="Unduh isi dashboard sesuai filter ini: tabel dan grafik Excel"><x-icon name="download" :size="16" />Export Excel</a>
+            </template>
             <div class="col-span-2 sm:ml-auto text-[12.5px] sm:text-[12px] leading-relaxed sm:text-right" style="color:var(--muted)">
                 {{ ($karuMode ?? false) ? 'Form tersedia:' : 'Data tersedia:' }} {{ $range->min ? \Carbon\Carbon::parse($range->min)->translatedFormat('d M Y') : '-' }} – {{ $range->max ? \Carbon\Carbon::parse($range->max)->translatedFormat('d M Y') : '-' }}<br>
                 <span x-show="loading" class="inline-flex items-center gap-1">Memuat…</span>

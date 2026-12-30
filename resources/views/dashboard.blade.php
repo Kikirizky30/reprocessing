@@ -4,6 +4,7 @@
         'page' => $page,
         'filters' => $filters,
         'endpoint' => route('dashboard.data'),
+        'exportUrl' => auth()->user()->hasRole('produksi', 'viewer') ? route('dashboard.export', $page) : null,
         'detailEndpoint' => route('dashboard.downtime-detail'),
         'typeEndpoint' => route('dashboard.downtime-type'),
         'topEndpoint' => route('dashboard.downtime-top'),
